@@ -1,0 +1,5 @@
+[
+  {"dir": "diffusion_models", "file": "moss_image_sft_int8_convrot.safetensors", "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_int8_convrot.safetensors", "gb": 5.41},
+  {"dir": "text_encoders", "file": "qwen3.5_9b_w4a8_gptq.safetensors", "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors", "gb": 7.34},
+  {"dir": "vae", "file": "flux2-vae_small.safetensors", "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae_small.safetensors", "gb": 0.25}
+]

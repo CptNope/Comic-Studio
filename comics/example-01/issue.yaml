@@ -1,0 +1,84 @@
+# Example issue: builds without ComfyUI (the panels/ folder already has placeholder art), so you
+# can open it in the studio right away. Paint real art with:  Make comic.bat  (or make-comic.sh)
+# and the panel ids, e.g.  p01_1 p02_3 cover  — each gets a NEW take beside the placeholders.
+
+series: LANTERN STREET
+number: 1
+title: The Last Bus
+publisher: Your Name Comics
+month: Jan
+price: ["$2.50 US", "$3.25 CAN"]
+author: Your Name
+workflow: ../moss-comic_api.json
+takes: 1
+
+style: "comic book panel art, bold black ink outlines with brush-like line weight, heavy spot blacks, flat colours with a coarse halftone dot texture in the shadows, 1990s independent comic look, night-time palette of deep blue, violet and sodium-lamp orange with teal accents, dramatic lighting, no text, no letters, no speech balloons, no captions, no sound effects, no panel borders"
+negative: "text, letters, words, speech bubble, caption box, sound effect lettering, logo, watermark, signature, panel borders, multiple panels, comic page layout, photorealistic, 3D render, extra fingers, deformed hands, different face, inconsistent costume, signs with words"
+
+characters:
+  IVY: "Ivy: a night-bus driver in her forties, short silver hair, round glasses, a navy driver's jacket with an orange reflective stripe, a thermos always nearby"
+  KAI: "Kai: a lanky teenager, messy black hair under a green beanie, an oversized yellow raincoat, a battered skateboard"
+
+places:
+  street: "a narrow rain-wet city street at night, tall brick buildings, glowing paper lanterns strung between fire escapes"
+  bus: "the inside of an empty night bus, flickering strip lights, worn seats, rain on the windows"
+
+cover:
+  art: "Ivy leans out of the driver's door of a glowing night bus on a lantern-lit street, Kai running toward it through the rain"
+  cast: [IVY, KAI]
+  refs: [ivy, kai]
+  place: street
+  blurb: ["Every stop", "is the last one!"]
+  burst: ["First", "issue!"]
+  corner_face: p01_2
+  tagline: "A Lantern Street story"
+
+pages:
+  - layout: wide-2-wide
+    panels:
+      - art: "very wide establishing shot: the lantern-lit street at midnight, a lone bus stop, rain"
+        place: street
+        mood: "quiet, lonely"
+        caption: "Lantern Street. 11:58 p.m."
+      - art: "medium shot: Ivy behind the wheel of the bus, pouring coffee from a thermos"
+        cast: [IVY]
+        refs: [ivy]
+        place: bus
+        say:
+          - "IVY: Last run. Nobody ever takes the last run."
+      - art: "medium shot: Kai skids to a stop on a skateboard at the bus stop, out of breath"
+        cast: [KAI]
+        refs: [kai]
+        place: street
+        sfx: "SKRRT"
+      - art: "wide shot: the bus doors fold open, warm light spilling onto the wet pavement, Kai stepping in"
+        cast: [KAI]
+        refs: [kai]
+        place: street
+        say:
+          - "KAI!: Wait! Does this go past the edge of the map?"
+
+  - layout: stack-3
+    panels:
+      - art: "close-up: Ivy looks at Kai over her round glasses, one eyebrow raised"
+        cast: [IVY]
+        refs: [ivy]
+        place: bus
+        say:
+          - "IVY: Kid, this bus only goes one place."
+      - art: "wide shot: the bus pulls away from the stop, the lanterns behind it going dark one by one"
+        place: street
+        caption: "And then the street forgot it was ever there."
+      - art: "medium shot: Kai sits alone on the back seat, staring out the rainy window at strange lights"
+        cast: [KAI]
+        refs: [kai]
+        place: bus
+        say:
+          - "KAI~: ...where are the other stops?"
+        caption: "To be continued."
+
+back:
+  type: preview
+  panel: p02_3
+  headline: "Next issue!"
+  bullets: ["The bus stops somewhere that isn't on any map."]

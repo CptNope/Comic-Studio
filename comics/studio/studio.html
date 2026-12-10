@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comic studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cellipse cx=%2216%22 cy=%2213%22 rx=%2213%22 ry=%229%22 fill=%22%23fff%22 stroke=%22%23000%22 stroke-width=%222%22/%3E%3Cpath d=%22M12 20 L9 30 L18 21Z%22 fill=%22%23fff%22 stroke=%22%23000%22 stroke-width=%222%22/%3E%3C/svg%3E">
+<style>
+  :root { --bg: #0d0c10; --panel: #17151c; --panel2: #201d27; --line: #2f2b38; --ink: #eee8dc; --muted: #9a93a6; --hi: #ffd25a;
+    --rot: #3bff6a; --bad: #ff6b6b; --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 var(--sans); color-scheme: dark; overflow: hidden; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; white-space: nowrap; }
+  button:hover { border-color: #4a4458; }
+  button.on { background: color-mix(in srgb, var(--hi) 20%, var(--panel2)); border-color: var(--hi); color: #fff4cf; }
+  button.primary { background: var(--hi); color: #1a1405; border-color: var(--hi); font-weight: 600; }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--hi); outline-offset: 1px; }
+  select, input[type=text], textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 7px; }
+  textarea { width: 100%; resize: vertical; min-height: 64px; }
+  input[type=range] { width: 100%; accent-color: var(--hi); }
+  .app { display: grid; grid-template-columns: 150px minmax(0, 1fr) 320px; grid-template-rows: 48px minmax(0, 1fr); height: 100vh; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--line); background: #0a090c; overflow-x: auto; }
+  header h1 { font: 700 14px/1 var(--sans); margin: 0 6px 0 2px; color: var(--hi); letter-spacing: .05em; white-space: nowrap; }
+  header .sep { width: 1px; height: 24px; background: var(--line); margin: 0 2px; flex: none; }
+  header .grow { flex: 1; }
+  #saveState { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  #saveState.bad { color: var(--bad); }
+  .pages { border-right: 1px solid var(--line); overflow-y: auto; padding: 8px; background: #0a090c; }
+  .pages .pg { display: block; width: 100%; padding: 4px; margin-bottom: 8px; background: none; border: 2px solid transparent; border-radius: 6px; text-align: left; }
+  .pages .pg img { width: 100%; display: block; border-radius: 3px; background: #222; aspect-ratio: 2063 / 3131; object-fit: cover; }
+  .pages .pg span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .pages .pg.sel { border-color: var(--hi); }
+  .stage { position: relative; overflow: auto; background: #050506; }
+  .stage canvas { display: block; margin: 16px auto; box-shadow: 0 0 0 1px #222, 0 10px 40px #000a; }
+  .stage .zoom { position: sticky; left: 10px; bottom: 10px; float: left; display: flex; gap: 4px; background: #0a090ccc; padding: 5px; border-radius: 9px; border: 1px solid var(--line); }
+  .side { border-left: 1px solid var(--line); overflow-y: auto; background: #0a090c; }
+  .sec { padding: 12px; border-bottom: 1px solid var(--line); }
+  .sec h2 { font: 600 12px/1 var(--sans); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 10px; }
+  .sec h3 { font: 600 14px/1.2 var(--sans); margin: 0 0 8px; }
+  .row { display: flex; gap: 6px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+  .row label { color: var(--muted); min-width: 64px; }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+  .takes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .take { position: relative; padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: #000; }
+  .take img { width: 100%; display: block; aspect-ratio: 3 / 2; object-fit: contain; }
+  .take.sel { border-color: var(--rot); }
+  .take b { position: absolute; left: 4px; top: 4px; background: #000c; padding: 1px 6px; border-radius: 4px; font-size: 11.5px; }
+  .take i { position: absolute; right: 4px; bottom: 4px; background: #000c; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-style: normal; color: var(--rot); }
+  .take i.low { color: var(--bad); }
+  .take em.src { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 52px); background: #2a3a8acc; color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jobs { display: grid; gap: 6px; }
+  .job { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; font-size: 12px; }
+  .job b { text-transform: uppercase; font-size: 10.5px; letter-spacing: .08em; }
+  .job .st-running b { color: var(--hi); } .job .st-done b { color: var(--rot); } .job .st-failed b { color: var(--bad); } .job .st-waiting b { color: var(--muted); }
+  .job pre { margin: 4px 0 0; white-space: pre-wrap; color: var(--muted); font: 11px/1.35 ui-monospace, Consolas, monospace; }
+  .warn { color: #ffb37a; font-size: 12px; margin: 3px 0; }
+  kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font: 11px ui-monospace, Consolas, monospace; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; color: var(--muted); }
+  .empty { color: var(--muted); padding: 40px; text-align: center; }
+  .refs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ref { padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #000; width: 88px; }
+  .ref img { width: 100%; display: block; aspect-ratio: 3 / 2; object-fit: cover; }
+  .ref span { display: block; font-size: 10.5px; color: var(--muted); padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .take .big { position: absolute; right: 4px; top: 4px; background: #000c; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+  details summary { cursor: pointer; color: var(--muted); margin: 8px 0 4px; }
+  #pPrompt { min-height: 150px; font: 12px/1.4 ui-monospace, Consolas, monospace; }
+  .overlay { position: fixed; inset: 0; background: #000d; z-index: 8; display: none; }
+  .overlay.on { display: block; }
+  #lightbox { cursor: zoom-out; }
+  #lightbox img { position: absolute; inset: 0; margin: auto; max-width: 96vw; max-height: 92vh; border-radius: 6px; }
+  #lightbox p { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: var(--muted); }
+  #bible .box { position: absolute; inset: 4vh 4vw; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+  #bible .tabs { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); align-items: center; }
+  #bible .tabs .grow { flex: 1; }
+  #bible .body { overflow: auto; padding: 16px 20px; flex: 1; }
+  .castgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .castcard { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .castcard img { width: 100%; display: block; cursor: zoom-in; background: #000; aspect-ratio: 3 / 2; object-fit: cover; }
+  .castcard div { padding: 8px 10px; font-size: 12.5px; }
+  .castcard b { display: block; color: var(--hi); margin-bottom: 3px; }
+  .castcard.used { border-color: var(--rot); }
+  .md { max-width: 860px; line-height: 1.6; font-size: 14px; }
+  .md h1, .md h2, .md h3 { color: var(--hi); margin: 1.2em 0 .4em; } .md h1 { font-size: 24px; } .md h2 { font-size: 19px; } .md h3 { font-size: 16px; }
+  .md code { background: var(--panel2); padding: 0 4px; border-radius: 4px; }
+  .md li { margin: 3px 0; }
+  .md table { border-collapse: collapse; margin: 10px 0; font-size: 13px; } .md td, .md th { border: 1px solid var(--line); padding: 5px 8px; vertical-align: top; text-align: left; } .md th { color: var(--hi); }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #000e; border: 1px solid var(--line); padding: 8px 14px; border-radius: 9px; display: none; z-index: 5; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>COMIC STUDIO</h1>
+    <select id="issueSel" title="Issue"></select>
+    <div class="sep"></div>
+    <button id="prevPg" title="Previous page (Page Up)">◀</button>
+    <select id="pageSel" title="Page"></select>
+    <button id="nextPg" title="Next page (Page Down)">▶</button>
+    <div class="sep"></div>
+    <button id="mSel" class="on" title="Select and move lettering (V)">Select</button>
+    <button id="mArt" title="Drag to reframe a panel's art, scroll to zoom it (A)">Frame art</button>
+    <button id="mAdd" title="Click in a panel to add a balloon (N)">Add balloon</button>
+    <div class="sep"></div>
+    <button id="tFaces" title="Show the faces found in each panel (F)">Faces</button>
+    <button id="tBuilt" title="Show the last built page instead of the live preview (C)">Built page</button>
+    <button id="bBible" title="Cast and place sheets, the comic bible and this issue's style (B)">Bible</button>
+    <div class="sep"></div>
+    <button id="undo" title="Undo (Ctrl+Z)">↶</button>
+    <button id="redo" title="Redo (Ctrl+Y)">↷</button>
+    <span class="grow"></span>
+    <span id="saveState">No issue</span>
+    <button id="build" class="primary" title="Save and rebuild the pages and PDFs with these edits (ComfyUI must be open)">Rebuild pages</button>
+  </header>
+  <nav class="pages" id="pages"></nav>
+  <main class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="zoom"><button id="zOut" title="Zoom out (-)">−</button><button id="zFit" title="Fit the page (0)">Fit</button><button id="zIn" title="Zoom in (+)">+</button></div>
+  </main>
+  <aside class="side">
+    <div class="sec" id="itemSec" hidden></div>
+    <div class="sec" id="panelSec"><h2>Panel</h2><p class="hint">Click a panel or a balloon.</p></div>
+    <div class="sec"><h2>Queue</h2><div class="jobs" id="jobs"><p class="hint">Nothing queued from here yet.</p></div></div>
+    <div class="sec" id="warnSec" hidden><h2>Last build's warnings</h2><div id="warns"></div></div>
+    <div class="sec"><h2>Keys</h2>
+      <div class="keys">
+        <kbd>V A N</kbd><span>select · frame art · add balloon</span>
+        <kbd>drag</kbd><span>move a balloon, caption or sound effect</span>
+        <kbd>● handles</kbd><span>tail tip (re-aim) · corner (width / size)</span>
+        <kbd>Alt+drag</kbd><span>let it leave the panel</span>
+        <kbd>arrows</kbd><span>nudge (Shift: ×10)</span>
+        <kbd>Del</kbd><span>hide (or remove an added balloon)</span>
+        <kbd>Ctrl Z / Y</kbd><span>undo / redo</span>
+        <kbd>PgUp PgDn</kbd><span>previous / next page</span>
+        <kbd>F C B</kbd><span>faces · built page · bible</span>
+        <kbd>dbl-click take</kbd><span>see it full size</span>
+      </div>
+      <p class="hint">Edits save by themselves to the issue's <code>edits.json</code>. The live view is a close preview; <b>Rebuild pages</b> makes the real pages and PDFs with them.</p>
+    </div>
+  </aside>
+</div>
+<div id="toast"></div>
+<div class="overlay" id="lightbox"><img alt=""><p></p></div>
+<div class="overlay" id="bible"><div class="box">
+  <div class="tabs"><button data-t="cast" class="on">Cast, props &amp; places</button><button data-t="bible">Comic bible</button><button data-t="issue">This issue's style</button><span class="grow"></span><button id="bibleClose">Close (Esc)</button></div>
+  <div class="body" id="bibleBody"></div>
+</div></div>
+<script>
+'use strict';
+const TOKEN = '__STUDIO_TOKEN__';
+const BONE = '#F2ECE0', NIGHT = '#0B0A0C', FIRE = '#FF9A2E';
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const S = {
+  issue: null, layout: null, edits: null, scores: {}, takes: {}, pageIx: 0, zoom: 0, mode: 'sel',
+  sel: null,            // {pid, iid} (item) or {pid} (panel only)
+  faces: false, built: false, cast: {}, undo: [], redo: [], dirty: false, saving: false, jobs: [], watching: new Set(),
+};
+const imgs = new Map();
+function img(src) {
+  let e = imgs.get(src);
+  if (!e) { e = new Image(); e.onload = () => draw(); e.onerror = () => { e.bad = true; draw(); }; e.src = src; imgs.set(src, e); }
+  return e;
+}
+const toast = (msg, ms = 2600) => { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', ms); };
+const api = (u, o = {}) => fetch(u, Object.assign({ cache: 'no-store' }, o, { headers: Object.assign({ 'X-Studio-Token': TOKEN }, o.headers || {}) }));
+const ifile = rel => `/c/${encodeURIComponent(S.issue)}/${rel}`;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const r3 = v => Math.round(v * 1000) / 1000;
+
+// ---------------------------------------------------------------- fonts and text (mirrors comic.py)
+let FONT_T = 'sans-serif', FONT_S = 'Impact';
+async function loadFonts(L) {
+  for (const [file, fam] of [[L.font_text, 'StudioText'], [L.font_sfx, 'StudioSfx']]) {
+    try { const f = new FontFace(fam, `url(/fonts/${encodeURIComponent(file)})`); await f.load(); document.fonts.add(f); }
+    catch (e) { console.warn('font', file, e); }
+  }
+  FONT_T = 'StudioText'; FONT_S = 'StudioSfx';
+}
+const tfont = () => `${S.layout.text_size}px ${FONT_T}`;
+function measure(s) { ctx.font = tfont(); return ctx.measureText(s).width; }
+function wrap(text, width) {
+  const lines = []; let line = '';
+  for (const w of String(text).toUpperCase().split(/\s+/).filter(Boolean)) {
+    const n = (line + ' ' + w).trim();
+    if (measure(n) > width && line) { lines.push(line); line = w; } else line = n;
+  }
+  return line ? lines.concat([line]) : lines;
+}
+function metrics() { const ts = S.layout.text_size; return { lh: Math.floor(ts * 1.14), pad: S.layout.pad }; }
+function balloonSize(kind, text, maxw) {
+  const { lh, pad } = metrics();
+  if (kind === 'radio') { const wl = wrap(text, maxw - 2 * pad); return { lines: wl, w: Math.max(...wl.map(measure)) + 2.4 * pad, h: wl.length * lh + 1.6 * pad }; }
+  const wl = wrap(text, maxw * .72);
+  let w = Math.max(...wl.map(measure)) / .72 + pad, h = wl.length * lh / .70 + pad;
+  if (kind === 'shout') { w *= 1.12; h *= 1.15; }
+  return { lines: wl, w, h };
+}
+function captionSize(text, wrapw) {
+  const { lh, pad } = metrics();
+  const wl = String(text).split('\n').filter(s => s.trim()).flatMap(c => wrap(c, wrapw - 2 * pad));
+  return { lines: wl, w: wl.length ? Math.max(...wl.map(measure)) + 2 * pad : 0, h: wl.length * lh + Math.floor(pad * 1.2) };
+}
+
+// ---------------------------------------------------------------- effective state (layout + edits)
+const page = () => S.layout && (S.layout.cover ? (S.pageIx === 0 ? null : S.layout.pages[S.pageIx - 1]) : S.layout.pages[S.pageIx]);
+const isCover = () => !!(S.layout && S.layout.cover && S.pageIx === 0);
+const pEdit = pid => S.edits.panels[pid] || (S.edits.panels[pid] = {});
+const iKey = (pid, iid) => `${pid}/${iid}`;
+const extras = pid => S.edits.extra[pid] || [];
+function panelOf(pid) { const pg = page(); return pg && pg.panels.find(p => p.id === pid); }
+function box(p) { const [x0, y0, x1, y1] = p.box; return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 }; }
+function artFor(p) {
+  const e = S.edits.panels[p.id] || {};
+  const takes = S.takes[p.id] || p.takes;
+  let rel = p.art;
+  if (e.pick) { const hit = takes.find(t => new RegExp(`take-0*${e.pick}\\.png$`).test(t)); if (hit) rel = hit; }
+  return { rel, focus: e.focus || p.focus, zoom: e.zoom || p.zoom || 1 };
+}
+function cleanEdit(o) { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; }
+function items(p) {
+  // every caption, balloon and sound effect of a panel, where it is now (page pixels)
+  const b = box(p), out = [];
+  const at = e => [b.x0 + e.x * b.w, b.y0 + e.y * b.h];
+  for (const it of p.items || []) {
+    if (it.extra) continue;
+    const e = S.edits.items[iKey(p.id, it.id)] || {};
+    const o = { pid: p.id, iid: it.id, type: it.type, src: it, e, hide: !!e.hide };
+    if (it.type === 'sfx') {
+      const text = e.text != null ? e.text : it.text, size = e.size || it.size, angle = e.angle != null ? e.angle : it.angle;
+      let w = it.w, h = it.h;
+      if (text !== it.text || Math.abs(size - it.size) > .5 || angle !== it.angle) { const m = sfxBox(text, size, angle); w = m.w; h = m.h; }
+      const [cx, cy] = e.x != null ? at(e) : [it.x + it.w / 2, it.y + it.h / 2];
+      Object.assign(o, { text, size, angle, color: e.color || it.color, x: cx - w / 2, y: cy - h / 2, w, h, cx, cy });
+    } else {
+      const text = e.text != null ? e.text : it.text, kind = e.kind || it.kind;
+      const wrapw = e.wrap ? e.wrap * b.w : it.wrap;
+      let lines = it.lines, w = it.w, h = it.h;
+      if (text !== it.text || kind !== it.kind || Math.abs(wrapw - it.wrap) > .5) {
+        const m = it.type === 'caption' ? captionSize(text, wrapw) : balloonSize(kind, text, wrapw); lines = m.lines; w = m.w; h = m.h;
+      }
+      const [x, y] = e.x != null ? at(e) : [it.x, it.y];
+      Object.assign(o, { text, kind, lines, x, y, w, h, wrap: wrapw });
+      if (it.type === 'balloon') {
+        o.tipSet = !!e.tip;
+        o.tip = e.tip ? at({ x: e.tip[0], y: e.tip[1] }) : (e.x != null || it.tip_set ? defaultTip(o, it.cx, b) : it.tip);
+      }
+    }
+    out.push(o);
+  }
+  extras(p.id).forEach((e, k) => {
+    const kind = e.kind || 'talk', wrapw = (e.wrap || .4) * b.w, m = balloonSize(kind, e.text || ' ', wrapw);
+    const [x, y] = at(e);
+    const o = { pid: p.id, iid: e.id, type: 'balloon', extra: true, xi: k, e, hide: !!e.hide, text: e.text || '', kind, lines: m.lines, x, y, w: m.w, h: m.h, wrap: wrapw, tipSet: !!e.tip };
+    o.tip = e.tip ? at({ x: e.tip[0], y: e.tip[1] }) : defaultTip(o, x + m.w / 2, b);
+    out.push(o);
+  });
+  return out;
+}
+function defaultTip(o, cx, b) {
+  const pad = S.layout.pad;
+  if (o.kind === 'radio') return [o.x + o.w * .75 + 4, o.y + o.h + 62];
+  return [Math.max(Math.min(b.x1 - pad, cx, o.x + o.w * .7), o.x + o.w * .3), Math.min(b.y1 - pad, o.y + o.h + b.h * .10)];
+}
+function sfxBox(text, size, angle) {
+  ctx.font = `${size}px ${FONT_S}`;
+  const w0 = ctx.measureText(text).width + 60, h0 = size + 60, a = angle * Math.PI / 180;
+  return { w: Math.abs(w0 * Math.cos(a)) + Math.abs(h0 * Math.sin(a)), h: Math.abs(w0 * Math.sin(a)) + Math.abs(h0 * Math.cos(a)) };
+}
+
+// ---------------------------------------------------------------- drawing (page pixels, scaled)
+function viewScale() {
+  const st = $('#stage'), L = S.layout, [W, H] = L.size;
+  const fit = Math.min((st.clientWidth - 40) / W, (st.clientHeight - 32) / H);
+  return fit * Math.pow(1.25, S.zoom);
+}
+function draw() {
+  if (!S.layout) return;
+  const [W, H] = S.layout.size, k = viewScale(), dpr = window.devicePixelRatio || 1;
+  cv.style.width = `${W * k}px`; cv.style.height = `${H * k}px`;
+  cv.width = Math.round(W * k * dpr); cv.height = Math.round(H * k * dpr);
+  ctx.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  if (isCover()) { drawCover(); return; }
+  const pg = page();
+  if (S.built) {
+    const im = img(ifile(pg.file) + '?t=' + (S.layout.built || ''));
+    if (im.complete && !im.bad) ctx.drawImage(im, 0, 0, W, H);
+    drawSelection(); return;
+  }
+  const anyBleed = pg.panels.some(p => p.bleed);
+  for (const p of pg.panels) {
+    const b = box(p);
+    if (!p.bleed && anyBleed) { ctx.fillStyle = '#fff'; ctx.fillRect(b.x0 - 14, b.y0 - 14, b.w + 28, b.h + 28); }
+    drawArt(p, b);
+    for (const o of items(p)) if (!o.hide) drawItem(o, b);
+    if (p.border) { ctx.lineWidth = S.layout.border; ctx.strokeStyle = '#000'; ctx.strokeRect(b.x0 + 3.5, b.y0 + 3.5, b.w - 7, b.h - 7); }
+    if (S.faces) for (const f of p.faces || []) { ctx.lineWidth = 6; ctx.strokeStyle = '#3bff6a'; ctx.strokeRect(f[0], f[1], f[2], f[3]); }
+  }
+  if (pg.footer) {
+    ctx.font = `30px ${FONT_T}`; ctx.fillStyle = NIGHT; ctx.textBaseline = 'alphabetic';
+    const s = `${S.layout.series} #${S.layout.number}  /  ${S.layout.title}  /  ${pg.n}`;
+    ctx.fillText(s, (W - ctx.measureText(s).width) / 2, H - 112 + ascent(30, FONT_T));
+  }
+  drawSelection();
+}
+function ascent(size, fam) { ctx.font = `${size}px ${fam}`; const m = ctx.measureText('HÉ'); return m.fontBoundingBoxAscent || size * .8; }
+function drawArt(p, b) {
+  const a = artFor(p), im = img(ifile(a.rel));
+  ctx.save(); ctx.beginPath(); ctx.rect(b.x0, b.y0, b.w, b.h); ctx.clip();
+  if (im.complete && !im.bad && im.naturalWidth) {
+    const aw = im.naturalWidth, ah = im.naturalHeight, s = Math.max(b.w / aw, b.h / ah) * Math.max(1, a.zoom);
+    const cw = b.w / s, ch = b.h / s, cx0 = (aw - cw) * clamp(a.focus[0], 0, 1), cy0 = (ah - ch) * clamp(a.focus[1], 0, 1);
+    ctx.drawImage(im, cx0, cy0, cw, ch, b.x0, b.y0, b.w, b.h);
+  } else { ctx.fillStyle = '#555'; ctx.fillRect(b.x0, b.y0, b.w, b.h); }
+  ctx.restore();
+}
+function textLines(lines, x, y, lh, center) {
+  ctx.font = tfont(); ctx.fillStyle = '#000'; ctx.textBaseline = 'alphabetic';
+  const asc = ascent(S.layout.text_size, FONT_T);
+  lines.forEach((l, i) => ctx.fillText(l, center ? x - measure(l) / 2 : x, y + i * lh + asc));
+}
+function poly(pts, fill, stroke) {
+  ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.lineJoin = 'miter'; ctx.stroke(); }
+}
+function ellipse(x, y, w, h, fill, stroke) {
+  ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, Math.max(1, w / 2 - 2), Math.max(1, h / 2 - 2), 0, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.stroke(); }
+}
+function tailShapes(cx, cy, rx, ry, tx, ty, half = 22) {
+  const a = Math.atan2(ty - cy, tx - cx), ca = Math.cos(a), sa = Math.sin(a);
+  const r = 1 / Math.sqrt((ca / rx) ** 2 + (sa / ry) ** 2), dist = Math.hypot(tx - cx, ty - cy);
+  if (dist < r + 8) return [null, null];
+  const nx = -sa, ny = ca, bx = cx + ca * r * .75, by = cy + sa * r * .75;
+  const tail = [[bx + nx * half, by + ny * half], [bx - nx * half, by - ny * half], [tx, ty]];
+  const atEdge = half * (1 - (r * .25) / Math.max(1, dist - r * .75)), we = Math.max(3, atEdge - 5), wi = half - 6;
+  const c0x = cx + ca * r * .55, c0y = cy + sa * r * .55, c1x = cx + ca * (r + 3), c1y = cy + sa * (r + 3);
+  return [tail, [[c0x + nx * wi, c0y + ny * wi], [c0x - nx * wi, c0y - ny * wi], [c1x - nx * we, c1y - ny * we], [c1x + nx * we, c1y + ny * we]]];
+}
+function shoutPts(x, y, w, h) {
+  const pts = [], cx = x + w / 2, cy = y + h / 2;
+  for (let k = 0; k < 36; k++) { const a = 2 * Math.PI * k / 36, r = k % 2 ? .86 : 1; pts.push([cx + w / 2 * r * Math.cos(a), cy + h / 2 * r * Math.sin(a)]); }
+  return pts;
+}
+function drawItem(o, b) {
+  const { lh, pad } = metrics();
+  if (o.type === 'caption') {
+    ctx.fillStyle = BONE; ctx.fillRect(o.x, o.y, o.w, o.h); ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeRect(o.x + 2, o.y + 2, o.w - 4, o.h - 4);
+    textLines(o.lines, o.x + pad, o.y + Math.floor(pad * .6), lh, false); return;
+  }
+  if (o.type === 'sfx') {
+    ctx.save(); ctx.translate(o.cx, o.cy); ctx.rotate(-o.angle * Math.PI / 180);
+    ctx.font = `${o.size}px ${FONT_S}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 14; ctx.strokeStyle = '#000'; ctx.strokeText(o.text, 0, 0);
+    ctx.fillStyle = o.color || FIRE; ctx.fillText(o.text, 0, 0); ctx.restore(); ctx.textAlign = 'left'; return;
+  }
+  const { x, y, w, h } = o, bcx = x + w / 2, [tx, ty] = o.tip;
+  if (o.kind === 'radio') {
+    if (o.tipSet) {
+      const mx = x + w / 2, my = y + h / 2, a = Math.atan2(ty - my, tx - mx), nx = -Math.sin(a), ny = Math.cos(a);
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) { const t = k / 5, s = (k % 2 ? 14 : -14) * (1 - t * .6); const px = mx + (tx - mx) * t + nx * s, py = my + (ty - my) * t + ny * s; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      ctx.lineJoin = 'round'; ctx.lineWidth = 13; ctx.strokeStyle = '#000'; ctx.stroke(); ctx.lineWidth = 6; ctx.strokeStyle = '#fff'; ctx.stroke();
+    } else {
+      const zx = x + w * .75;
+      poly([[zx - 14, y + h - 4], [zx + 14, y + h - 4], [zx + 2, y + h + 26], [zx + 24, y + h + 22], [zx + 4, y + h + 62], [zx - 6, y + h + 30], [zx - 24, y + h + 34]], '#fff', true);
+    }
+    ctx.fillStyle = '#fff'; ctx.fillRect(x, y, w, h); ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    if (!o.tipSet) { ctx.fillStyle = '#fff'; ctx.fillRect(x + w * .75 - 12, y + h - 6, 24, 5); }
+    textLines(o.lines, x + 1.2 * pad, y + .8 * pad, lh, false); return;
+  }
+  if (o.kind === 'thought') {
+    [22, 15, 10].forEach((r, k) => { const t = (k + 1) / 4, px = bcx + (tx - bcx) * t, py = y + h + (ty - y - h) * t; ellipse(px - r, py - r, 2 * r, 2 * r, '#fff', true); });
+    for (let k = 0; k < 14; k++) { const a = 2 * Math.PI * k / 14, ex = bcx + w / 2 * .92 * Math.cos(a), ey = y + h / 2 + h / 2 * .88 * Math.sin(a), r = h * .22; ellipse(ex - r, ey - r, 2 * r, 2 * r, '#fff', true); }
+    ellipse(x + 10, y + 10, w - 20, h - 20, '#fff', false);
+  } else if (o.tipSet) {
+    const [tail, cover] = tailShapes(bcx, y + h / 2, w / 2, h / 2, tx, ty);
+    if (tail) poly(tail, '#fff', true);
+    if (o.kind === 'shout') poly(shoutPts(x, y, w, h), '#fff', true); else ellipse(x, y, w, h, '#fff', true);
+    if (cover) poly(cover, '#fff', false);
+  } else {
+    poly([[bcx - 22, y + h - 14], [bcx + 22, y + h - 14], [tx, ty]], '#fff', true);
+    if (o.kind === 'shout') poly(shoutPts(x, y, w, h), '#fff', true); else ellipse(x, y, w, h, '#fff', true);
+    poly([[bcx - 18, y + h - 18], [bcx + 18, y + h - 18], [bcx, y + h - 2]], '#fff', false);
+  }
+  textLines(o.lines, bcx, y + (h - o.lines.length * lh) / 2 - 2, lh, true);
+}
+function drawCover() {
+  const L = S.layout, [W, H] = L.size, c = L.cover, e = S.edits.panels.cover || {};
+  if (e.pick && e.pick !== c.pick) {         // a different take picked since the last build: show its art
+    const rel = (S.takes.cover || c.takes).find(t => new RegExp(`take-0*${e.pick}\\.png$`).test(t));
+    const im = rel && img(ifile(rel));
+    if (im && im.complete && !im.bad) { const s = Math.max(W / im.naturalWidth, H / im.naturalHeight), cw = W / s, ch = H / s; ctx.drawImage(im, (im.naturalWidth - cw) / 2, (im.naturalHeight - ch) * .3, cw, ch, 0, 0, W, H); }
+    ctx.fillStyle = '#000b'; ctx.fillRect(0, H - 220, W, 220); ctx.fillStyle = '#fff'; ctx.font = `60px ${FONT_T}`; ctx.textBaseline = 'middle';
+    ctx.fillText('New cover art picked: rebuild to letter it', 60, H - 110);
+    return;
+  }
+  const im = img(ifile(c.file) + '?t=' + (L.built || ''));
+  if (im.complete && !im.bad) ctx.drawImage(im, 0, 0, W, H);
+}
+// selection outlines and handles
+function handles(o) {
+  const hs = [];
+  if (o.type === 'balloon') { hs.push({ k: 'tip', x: o.tip[0], y: o.tip[1] }); hs.push({ k: 'size', x: o.x + o.w, y: o.y + o.h }); }
+  else hs.push({ k: 'size', x: o.x + o.w, y: o.y + o.h });
+  return hs;
+}
+function drawSelection() {
+  const s = S.sel; if (!s || isCover()) return;
+  const p = panelOf(s.pid); if (!p) return;
+  const b = box(p), k = viewScale();
+  ctx.save(); ctx.setLineDash([12 / k, 8 / k]); ctx.lineWidth = 2.5 / k; ctx.strokeStyle = '#ffd25a';
+  ctx.strokeRect(b.x0 - 6, b.y0 - 6, b.w + 12, b.h + 12); ctx.restore();
+  const o = s.iid && items(p).find(i => i.iid === s.iid);
+  if (!o) return;
+  ctx.save(); ctx.lineWidth = 2.5 / k; ctx.strokeStyle = '#3bff6a'; ctx.setLineDash([10 / k, 6 / k]);
+  ctx.strokeRect(o.x - 6, o.y - 6, o.w + 12, o.h + 12); ctx.setLineDash([]);
+  for (const hd of handles(o)) {
+    ctx.beginPath(); ctx.arc(hd.x, hd.y, 9 / k, 0, Math.PI * 2); ctx.fillStyle = hd.k === 'tip' ? '#ff4d6d' : '#3bff6a'; ctx.fill();
+    ctx.lineWidth = 2 / k; ctx.strokeStyle = '#000'; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- edits: undo, save
+function snapshot() { S.undo.push(JSON.stringify(S.edits)); if (S.undo.length > 200) S.undo.shift(); S.redo = []; }
+function changed() { S.dirty = true; setSave('Unsaved…'); clearTimeout(changed.h); changed.h = setTimeout(save, 700); draw(); }
+function setSave(t, bad) { const e = $('#saveState'); e.textContent = t; e.classList.toggle('bad', !!bad); }
+async function save() {
+  if (!S.issue || !S.dirty || S.saving) return;
+  S.saving = true;
+  const body = JSON.stringify(pruned(S.edits), null, 1);
+  try {
+    const r = await api(`/save/${encodeURIComponent(S.issue)}`, { method: 'PUT', body, headers: { 'Content-Type': 'application/json' } });
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json(); S.dirty = false; setSave(`Saved ${j.when}`);
+  } catch (e) { setSave('Not saved: is the studio window still open?', true); }
+  S.saving = false;
+  if (S.dirty) changed();
+}
+function pruned(e) {
+  const out = { panels: {}, items: {}, extra: {} };
+  for (const [k, v] of Object.entries(e.panels)) { const c = cleanEdit(Object.assign({}, v)); if (!c.direction) delete c.direction; if (!c.avoid) delete c.avoid; if (Object.keys(c).length) out.panels[k] = c; }
+  for (const [k, v] of Object.entries(e.items)) if (v && Object.keys(cleanEdit(v)).length) out.items[k] = v;
+  for (const [k, v] of Object.entries(e.extra)) if (v && v.length) out.extra[k] = v;
+  return out;
+}
+function doUndo() { if (!S.undo.length) return; S.redo.push(JSON.stringify(S.edits)); S.edits = JSON.parse(S.undo.pop()); changed(); inspector(); }
+function doRedo() { if (!S.redo.length) return; S.undo.push(JSON.stringify(S.edits)); S.edits = JSON.parse(S.redo.pop()); changed(); inspector(); }
+function itemEdit(o) {
+  if (o.extra) return S.edits.extra[o.pid][o.xi];
+  return S.edits.items[iKey(o.pid, o.iid)] || (S.edits.items[iKey(o.pid, o.iid)] = {});
+}
+function pin(o, ed) {
+  // fix an item where it is now (fractions of its panel), so the build puts it exactly there
+  const b = box(panelOf(o.pid));
+  if (o.type === 'sfx') { if (ed.x == null) { ed.x = r3((o.cx - b.x0) / b.w); ed.y = r3((o.cy - b.y0) / b.h); } }
+  else if (ed.x == null) { ed.x = r3((o.x - b.x0) / b.w); ed.y = r3((o.y - b.y0) / b.h); }
+  if (o.type === 'balloon' && !ed.tip) ed.tip = [r3((o.tip[0] - b.x0) / b.w), r3((o.tip[1] - b.y0) / b.h)];
+}
+
+// ---------------------------------------------------------------- mouse
+function toPage(ev) { const r = cv.getBoundingClientRect(), k = viewScale(); return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]; }
+function hit(x, y) {
+  const pg = page(); if (!pg) return null;
+  const k = viewScale();
+  if (S.sel && S.sel.iid) {
+    const p = panelOf(S.sel.pid), o = p && items(p).find(i => i.iid === S.sel.iid);
+    if (o) for (const hd of handles(o)) if (Math.hypot(hd.x - x, hd.y - y) < 14 / k + 6) return { o, handle: hd.k, p };
+  }
+  for (const p of [...pg.panels].reverse()) {
+    const its = items(p);
+    for (const o of [...its].reverse()) if (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) return { o, p };
+  }
+  for (const p of [...pg.panels].reverse()) { const b = box(p); if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) return { p }; }
+  return null;
+}
+let drag = null;
+cv.addEventListener('mousedown', ev => {
+  if (!S.layout || isCover() || S.built) return;
+  const [x, y] = toPage(ev), h = hit(x, y);
+  if (S.mode === 'add') {
+    if (!h) return;
+    const b = box(h.p); snapshot();
+    const list = S.edits.extra[h.p.id] || (S.edits.extra[h.p.id] = []);
+    let n = 1; while (list.some(e => e.id === 'x' + n)) n++;
+    list.push({ id: 'x' + n, kind: 'talk', text: 'New balloon', x: r3((x - b.x0) / b.w - .15), y: r3((y - b.y0) / b.h - .06), wrap: .4, tip: [r3((x - b.x0) / b.w), r3(Math.min(.97, (y - b.y0) / b.h + .2))] });
+    S.sel = { pid: h.p.id, iid: 'x' + n }; setMode('sel'); changed(); inspector();
+    setTimeout(() => { const t = $('#itText'); if (t) { t.focus(); t.select(); } }, 50); return;
+  }
+  if (!h) { S.sel = null; inspector(); draw(); return; }
+  if (S.mode === 'art') {
+    S.sel = { pid: h.p.id }; inspector();
+    const a = artFor(h.p);
+    drag = { kind: 'art', p: h.p, x, y, focus: a.focus.slice(), zoom: a.zoom };
+    return;
+  }
+  if (!h.o) { S.sel = { pid: h.p.id }; inspector(); draw(); return; }
+  S.sel = { pid: h.p.id, iid: h.o.iid }; inspector();
+  drag = { kind: h.handle || 'move', o: h.o, x, y, b: box(h.p) };   // edits start once it really moves
+  draw();
+});
+window.addEventListener('mousemove', ev => {
+  if (!drag) { if (S.layout && !isCover()) { const [x, y] = toPage(ev), h = hit(x, y); cv.style.cursor = S.mode === 'add' ? 'crosshair' : S.mode === 'art' ? (h ? 'grab' : 'default') : h && h.handle ? 'pointer' : h && h.o ? 'move' : 'default'; } return; }
+  const [x, y] = toPage(ev), dx = x - drag.x, dy = y - drag.y;
+  if (!drag.started) {
+    if (Math.hypot(dx, dy) * viewScale() < 3) return;
+    drag.started = true; snapshot();
+    if (drag.kind !== 'art') {
+      drag.ed = itemEdit(drag.o);
+      if (drag.kind === 'move') pin(drag.o, drag.ed);
+      drag.start = JSON.parse(JSON.stringify(drag.ed));
+    }
+  }
+  if (drag.kind === 'art') {
+    const p = drag.p, b = box(p), a = artFor(p), im = img(ifile(a.rel));
+    if (!im.naturalWidth) return;
+    const aw = im.naturalWidth, ah = im.naturalHeight, s = Math.max(b.w / aw, b.h / ah) * drag.zoom;
+    const exX = aw - b.w / s, exY = ah - b.h / s;
+    const f = [exX > 1 ? clamp(drag.focus[0] - dx / s / exX, 0, 1) : drag.focus[0], exY > 1 ? clamp(drag.focus[1] - dy / s / exY, 0, 1) : drag.focus[1]];
+    pEdit(p.id).focus = [r3(f[0]), r3(f[1])]; changed(); return;
+  }
+  const { o, ed, b, start } = drag;
+  const free = ev.altKey;
+  if (drag.kind === 'move') {
+    let nx = start.x + dx / b.w, ny = start.y + dy / b.h;
+    if (!free) {
+      if (o.type === 'sfx') { nx = clamp(nx, 0, 1); ny = clamp(ny, 0, 1); }
+      else { nx = clamp(nx, 0, Math.max(0, 1 - o.w / b.w)); ny = clamp(ny, 0, Math.max(0, 1 - o.h / b.h)); }
+    }
+    ed.x = r3(nx); ed.y = r3(ny);
+  } else if (drag.kind === 'tip') {
+    const tx = (o.tip[0] + dx - b.x0) / b.w, ty = (o.tip[1] + dy - b.y0) / b.h;   // o is the item as it was when the drag began
+    if (!o.extra) pin(o, ed);
+    ed.tip = [r3(free ? tx : clamp(tx, 0, 1)), r3(free ? ty : clamp(ty, 0, 1))];
+  } else if (drag.kind === 'size') {
+    if (!drag.w0) { drag.w0 = o.type === 'sfx' ? o.size : o.wrap; pin(o, ed); }
+    if (o.type === 'sfx') ed.size = Math.round(clamp(drag.w0 + dx * .6, 40, 420));
+    else ed.wrap = r3(clamp((drag.w0 + dx) / b.w, .12, .98));
+  }
+  changed();
+});
+window.addEventListener('mouseup', () => { if (drag) { drag = null; inspector(); } });
+cv.addEventListener('wheel', ev => {
+  if (S.mode !== 'art' || !S.layout || isCover()) return;
+  const [x, y] = toPage(ev), h = hit(x, y); if (!h) return;
+  ev.preventDefault();
+  const a = artFor(h.p), z = clamp(a.zoom * (ev.deltaY < 0 ? 1.06 : 1 / 1.06), 1, 3);
+  if (!wheelT) snapshot();
+  clearTimeout(wheelT); wheelT = setTimeout(() => wheelT = 0, 600);
+  pEdit(h.p.id).zoom = r3(z); S.sel = { pid: h.p.id }; changed(); inspector();
+}, { passive: false });
+let wheelT = 0;
+$('#stage').addEventListener('wheel', ev => { if (ev.ctrlKey) { ev.preventDefault(); S.zoom = clamp(S.zoom + (ev.deltaY < 0 ? 1 : -1), -4, 8); draw(); } }, { passive: false });
+
+// ---------------------------------------------------------------- keys
+window.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && closeOverlays()) return;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); S.dirty = true; save(); return; }
+  if (typing) { if (ev.key === 'Escape') document.activeElement.blur(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? doRedo() : doUndo(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); doRedo(); return; }
+  const k = ev.key;
+  if (k === 'v' || k === 'V') setMode('sel'); else if (k === 'a' || k === 'A') setMode('art'); else if (k === 'n' || k === 'N') setMode('add');
+  else if (k === 'b' || k === 'B') openBible();
+  else if (k === 'f' || k === 'F') toggle('faces'); else if (k === 'c' || k === 'C') toggle('built');
+  else if (k === 'PageDown') goPage(S.pageIx + 1); else if (k === 'PageUp') goPage(S.pageIx - 1);
+  else if (k === '+' || k === '=') { S.zoom = Math.min(8, S.zoom + 1); draw(); } else if (k === '-') { S.zoom = Math.max(-4, S.zoom - 1); draw(); } else if (k === '0') { S.zoom = 0; draw(); }
+  else if (k === 'Escape') { if (closeOverlays()) return; S.sel = null; setMode('sel'); inspector(); draw(); }
+  else if ((k === 'Delete' || k === 'Backspace') && S.sel && S.sel.iid) { ev.preventDefault(); removeOrHide(); }
+  else if (k.startsWith('Arrow') && S.sel && S.sel.iid) {
+    ev.preventDefault();
+    const p = panelOf(S.sel.pid), o = items(p).find(i => i.iid === S.sel.iid), b = box(p), st = ev.shiftKey ? 10 : 2;
+    snapshot(); const ed = itemEdit(o); pin(o, ed);
+    if (k === 'ArrowLeft') ed.x = r3(ed.x - st / b.w); if (k === 'ArrowRight') ed.x = r3(ed.x + st / b.w);
+    if (k === 'ArrowUp') ed.y = r3(ed.y - st / b.h); if (k === 'ArrowDown') ed.y = r3(ed.y + st / b.h);
+    changed();
+  }
+});
+function setMode(m) { S.mode = m; $('#mSel').classList.toggle('on', m === 'sel'); $('#mArt').classList.toggle('on', m === 'art'); $('#mAdd').classList.toggle('on', m === 'add'); }
+function toggle(what) { S[what] = !S[what]; $('#tFaces').classList.toggle('on', S.faces); $('#tBuilt').classList.toggle('on', S.built); draw(); }
+$('#mSel').onclick = () => setMode('sel'); $('#mArt').onclick = () => setMode('art'); $('#mAdd').onclick = () => setMode('add');
+$('#tFaces').onclick = () => toggle('faces'); $('#tBuilt').onclick = () => toggle('built');
+$('#undo').onclick = doUndo; $('#redo').onclick = doRedo;
+$('#zIn').onclick = () => { S.zoom = Math.min(8, S.zoom + 1); draw(); }; $('#zOut').onclick = () => { S.zoom = Math.max(-4, S.zoom - 1); draw(); }; $('#zFit').onclick = () => { S.zoom = 0; draw(); };
+window.addEventListener('resize', draw);
+function removeOrHide() {
+  const p = panelOf(S.sel.pid), o = items(p).find(i => i.iid === S.sel.iid); if (!o) return;
+  snapshot();
+  if (o.extra) { S.edits.extra[o.pid].splice(o.xi, 1); S.sel = { pid: o.pid }; }
+  else { const ed = itemEdit(o); ed.hide = !ed.hide || undefined; }
+  changed(); inspector();
+}
+
+// ---------------------------------------------------------------- inspector
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function inspector() {
+  const is = $('#itemSec'), ps = $('#panelSec');
+  if (isCover()) { is.hidden = true; panelInspector('cover'); return; }
+  if (!S.sel) { is.hidden = true; ps.innerHTML = '<h2>Panel</h2><p class="hint">Click a panel or a balloon.</p>'; return; }
+  panelInspector(S.sel.pid);
+  const p = panelOf(S.sel.pid), o = S.sel.iid && p && items(p).find(i => i.iid === S.sel.iid);
+  if (!o) { is.hidden = true; return; }
+  is.hidden = false;
+  const label = o.type === 'caption' ? 'Caption' : o.type === 'sfx' ? 'Sound effect' : (o.extra ? 'Added balloon' : 'Balloon') + (o.src && o.src.who ? ` · ${o.src.who}` : '');
+  let h = `<h2>${esc(label)}</h2><textarea id="itText" spellcheck="true">${esc(o.text)}</textarea>`;
+  if (o.type === 'caption') h += `<p class="hint">One caption per line; they share one box.</p>`;
+  if (o.type === 'balloon') h += `<div class="row"><label>Kind</label><select id="itKind">${['talk', 'shout', 'thought', 'radio'].map(k => `<option ${k === o.kind ? 'selected' : ''}>${k}</option>`).join('')}</select></div>`;
+  if (o.type !== 'sfx') h += `<div class="row"><label>Width</label><input type="range" id="itWrap" min="12" max="98" value="${Math.round(o.wrap / box(p).w * 100)}"></div>`;
+  else h += `<div class="row"><label>Size</label><input type="range" id="itSize" min="40" max="420" value="${Math.round(o.size)}"></div>
+             <div class="row"><label>Angle</label><input type="range" id="itAngle" min="-45" max="45" value="${Math.round(o.angle)}"></div>
+             <div class="row"><label>Colour</label><input type="color" id="itColor" value="${esc(o.color || FIRE)}"></div>`;
+  h += `<div class="row">${o.type === 'balloon' ? '<button id="itTip" title="Point the tail back where the build puts it">Reset tail</button>' : ''}
+        <button id="itHide">${o.hide ? 'Show' : 'Hide'}</button><button id="itReset" title="Forget every change to this one">${o.extra ? 'Remove' : 'Reset'}</button></div>`;
+  if (o.e && Object.keys(o.e).length && !o.extra) h += `<p class="hint">Changed here: ${esc(Object.keys(o.e).join(', '))}. After a reset, the next rebuild places it automatically again.</p>`;
+  is.innerHTML = h;
+  const upd = (fn) => { snapshot(); fn(itemEdit(o)); changed(); };
+  $('#itText').oninput = ev => { const ed = itemEdit(o); if (!inspector.typing) { snapshot(); inspector.typing = true; } ed.text = ev.target.value; if (!o.extra) pin(o, ed); changed(); };
+  $('#itText').onblur = () => inspector.typing = false;
+  if ($('#itKind')) $('#itKind').onchange = ev => upd(ed => { ed.kind = ev.target.value; if (!o.extra) pin(o, ed); });
+  if ($('#itWrap')) $('#itWrap').oninput = ev => { const ed = itemEdit(o); if (!inspector.sliding) { snapshot(); inspector.sliding = true; } pin(o, ed); ed.wrap = +ev.target.value / 100; changed(); };
+  if ($('#itSize')) $('#itSize').oninput = ev => { const ed = itemEdit(o); pin(o, ed); ed.size = +ev.target.value; changed(); };
+  if ($('#itAngle')) $('#itAngle').oninput = ev => { const ed = itemEdit(o); pin(o, ed); ed.angle = +ev.target.value; changed(); };
+  if ($('#itColor')) $('#itColor').oninput = ev => { const ed = itemEdit(o); ed.color = ev.target.value; changed(); };
+  is.querySelectorAll('input[type=range]').forEach(r => r.onchange = () => { inspector.sliding = false; });
+  if ($('#itTip')) $('#itTip').onclick = () => upd(ed => { delete ed.tip; });
+  $('#itHide').onclick = () => upd(ed => { ed.hide = !ed.hide || undefined; });
+  $('#itReset').onclick = () => { snapshot(); if (o.extra) { S.edits.extra[o.pid].splice(o.xi, 1); S.sel = { pid: o.pid }; } else delete S.edits.items[iKey(o.pid, o.iid)]; changed(); inspector(); };
+}
+function scoreOf(pid, n) { const s = S.scores[pid]; return s && s[String(n)]; }
+function panelInspector(pid) {
+  const ps = $('#panelSec'), cover = pid === 'cover';
+  const p = cover ? S.layout.cover : panelOf(pid); if (!p) { ps.innerHTML = ''; return; }
+  const e = S.edits.panels[pid] || {};
+  const takes = S.takes[pid] || p.takes || [];
+  const cur = e.pick || p.pick;
+  let h = `<h2>${cover ? 'Cover' : 'Panel'} · ${esc(pid)}</h2><div class="takes">`;
+  takes.forEach(t => {
+    const n = +(t.match(/take-(\d+)/) || [0, 0])[1], sc = scoreOf(pid, n), from = ((S.layout.sources || {})[pid] || {})[String(n)];
+    h += `<button class="take ${n === cur ? 'sel' : ''}" data-n="${n}" title="Use take ${n}${from ? ` · from ${from}` : ''}${sc ? ` · face match ${sc.score}` : ''}">${from ? `<em class="src">${esc(from)}</em>` : ''}
+      <img loading="lazy" src="${ifile(t)}?thumb=1&m=${encodeURIComponent(t)}" alt=""><b>${n}</b>${sc ? `<i class="${sc.score < .3 ? 'low' : ''}">${sc.score.toFixed(2)}</i>` : ''}<span class="big" data-big="${esc(t)}" title="See take ${n} full size">⤢</span></button>`;
+  });
+  h += `</div>${S.scores[pid] ? '<p class="hint">Green numbers: how well the faces match the character sheets (higher is closer).</p>' : ''}`;
+  if (Object.keys((S.layout.sources || {})[pid] || {}).length) h += '<p class="hint">Labelled takes were brought in from earlier versions (take 11 on). New paints never replace them.</p>';
+  if (!cover) {
+    const a = artFor(p);
+    h += `<div class="row"><label>Art zoom</label><input type="range" id="pZoom" min="100" max="300" value="${Math.round(a.zoom * 100)}"></div>
+          <div class="row"><button id="pFrame">Reset framing</button><span class="hint" style="margin:0">or use <b>Frame art</b> (A) and drag</span></div>`;
+  }
+  const refs = p.refs || [];
+  if (refs.length) h += `<h3 style="margin-top:12px">Source art for this panel</h3><div class="refs">${refs.map(r => `<button class="ref" data-ref="${esc(r)}" title="${esc((S.cast.cast || {})[r] || r)}"><img loading="lazy" src="/cast/${encodeURIComponent(sheetFile(r))}?thumb=1" alt=""><span>${esc(r)}</span></button>`).join('')}</div>
+    <p class="hint">These sheets go to the painter with this panel. Open the <b>Bible</b> (B) for every sheet and what it shows.</p>`;
+  h += `<h3 style="margin-top:12px">Paint a new take</h3>
+    <textarea id="pDir" placeholder="Extra direction for new takes, e.g. close-up on her face, the door behind her">${esc(e.direction || '')}</textarea>
+    <div class="row"><input type="text" id="pAvoid" style="flex:1" placeholder="Avoid, e.g. a second copy of her, text on signs" value="${esc(e.avoid || '')}"></div>
+    <div class="row"><button id="pTake1" class="primary">Paint 1 new take</button><button id="pTake3">Paint 3</button></div>
+    <details ${e.prompt ? 'open' : ''}><summary>Full prompt${e.prompt ? ' (rewritten here)' : ''}</summary>
+      <textarea id="pPrompt" spellcheck="false">${esc(e.prompt || p.prompt || '')}</textarea>
+      <div class="row"><button id="pPromptReset" ${e.prompt ? '' : 'disabled'}>Back to the script's prompt</button></div>
+      <p class="hint">Changes here replace the whole prompt for this panel's new takes. Keep names off signs and clothing, or they get painted as text.</p>
+    </details>
+    <p class="hint">New takes are added beside the old ones (nothing is lost). About a minute each on your GPU; ComfyUI must be open. The take strip updates when they're done.</p>
+    ${cover ? '' : `<div class="row"><button id="pPageTakes" title="One new take of every panel on this page">New take of every panel on this page</button></div>`}`;
+  ps.innerHTML = h;
+  ps.querySelectorAll('.take').forEach(b => {
+    b.onclick = ev => { if (ev.target.dataset.big) { lightbox(ifile(ev.target.dataset.big), `${pid} · take ${b.dataset.n}`); return; } snapshot(); pEdit(pid).pick = +b.dataset.n; changed(); panelInspector(pid); refreshThumb(); };
+    b.ondblclick = () => lightbox(ifile(takes.find(t => new RegExp(`take-0*${b.dataset.n}\\.png$`).test(t))), `${pid} · take ${b.dataset.n}`);
+  });
+  ps.querySelectorAll('.ref').forEach(b => b.onclick = () => lightbox(`/cast/${encodeURIComponent(sheetFile(b.dataset.ref))}`, `${b.dataset.ref}: ${(S.cast.cast || {})[b.dataset.ref] || ''}`));
+  $('#pPrompt').oninput = ev => { pEdit(pid).prompt = ev.target.value; $('#pPromptReset').disabled = false; S.dirty = true; changed(); };
+  $('#pPromptReset').onclick = () => { snapshot(); delete pEdit(pid).prompt; changed(); panelInspector(pid); toast('Back to the script prompt (rebuild to see it in the panel info).'); };
+  if ($('#pPageTakes')) $('#pPageTakes').onclick = async () => { const ids = page().panels.map(q => q.id); if (await queue('take', ids)) toast(`Queued a new take of all ${ids.length} panels on this page.`, 4200); };
+  if (!cover) {
+    $('#pZoom').oninput = ev => { if (!panelInspector.sl) { snapshot(); panelInspector.sl = true; } pEdit(pid).zoom = +ev.target.value / 100; changed(); };
+    $('#pZoom').onchange = () => panelInspector.sl = false;
+    $('#pFrame').onclick = () => { snapshot(); delete pEdit(pid).focus; delete pEdit(pid).zoom; changed(); panelInspector(pid); };
+  }
+  $('#pDir').oninput = ev => { pEdit(pid).direction = ev.target.value; S.dirty = true; changed(); };
+  $('#pAvoid').oninput = ev => { pEdit(pid).avoid = ev.target.value; S.dirty = true; changed(); };
+  $('#pTake1').onclick = () => newTakes(pid, 1); $('#pTake3').onclick = () => newTakes(pid, 3);
+}
+function sheetFile(id) { const s = S.cast.sheets || []; return s.find(f => f.replace(/\.(png|jpg)$/i, '') === id) || id + '.png'; }
+function lightbox(src, caption) { const lb = $('#lightbox'); lb.querySelector('img').src = src; lb.querySelector('p').textContent = caption || ''; lb.classList.add('on'); }
+$('#lightbox').onclick = () => $('#lightbox').classList.remove('on');
+function closeOverlays() { let was = false; for (const id of ['#lightbox', '#bible']) if ($(id).classList.contains('on')) { $(id).classList.remove('on'); was = true; } return was; }
+let bibleTab = 'cast', bibleMd = null;
+async function openBible(tab) {
+  bibleTab = tab || bibleTab; $('#bible').classList.add('on');
+  document.querySelectorAll('#bible .tabs [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === bibleTab));
+  const body = $('#bibleBody');
+  if (bibleTab === 'cast') {
+    const used = new Set((S.layout ? [S.layout.cover || {}, ...S.layout.pages.flatMap(pg => pg.panels)] : []).flatMap(p => p.refs || []));
+    const names = (S.cast.sheets || []).map(f => f.replace(/\.(png|jpg)$/i, ''));
+    body.innerHTML = names.length ? `<p class="hint" style="margin-top:0">Every reference sheet in <code>comics\\_cast\\sheets</code>. Green border: used in this issue. Click a picture to see it full size.</p><div class="castgrid">${names.map(n => `<div class="castcard ${used.has(n) ? 'used' : ''}"><img loading="lazy" data-n="${esc(n)}" src="/cast/${encodeURIComponent(sheetFile(n))}?thumb=1" alt=""><div><b>${esc(n)}</b>${esc((S.cast.cast || {})[n] || '')}</div></div>`).join('')}</div>` : '<p class="hint">No reference sheets found in comics\\_cast\\sheets.</p>';
+    body.querySelectorAll('.castcard img').forEach(i => i.onclick = () => lightbox(`/cast/${encodeURIComponent(sheetFile(i.dataset.n))}`, `${i.dataset.n}: ${(S.cast.cast || {})[i.dataset.n] || ''}`));
+  } else if (bibleTab === 'bible') {
+    if (bibleMd === null) { try { bibleMd = await (await fetch('/bible.md', { cache: 'no-store' })).text(); } catch (e) { bibleMd = ''; } }
+    body.innerHTML = bibleMd.trim() ? `<div class="md">${md(bibleMd)}</div>` : '<p class="hint">No comic bible yet: put it in comics\\_cast\\comic-bible.md.</p>';
+  } else {
+    const L = S.layout || {};
+    body.innerHTML = `<div class="md"><h2>${esc(L.series || '')} #${esc(L.number || '')}: ${esc(L.title || '')}</h2>
+      <p><b>Painter:</b> ${esc(L.engine || 'moss')} · ${esc(L.takes || 1)} takes per new panel</p>
+      <h3>Style (added to every prompt)</h3><p>${esc(L.style || '(none: imported prompts carry their own style words)')}</p>
+      <h3>Never paint</h3><p>${esc(L.negative || '')}</p></div>`;
+  }
+}
+function md(src) {
+  const out = []; let list = false, table = null;
+  const flush = () => { if (!table) return; const rows = table.filter(r => !/^\|?\s*:?-{3,}/.test(r.join('').trim()) || r.some(c => /[^-:\s]/.test(c)));
+    out.push('<table>' + rows.map((r, i) => '<tr>' + r.map(c => i ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join('') + '</tr>').join('') + '</table>'); table = null; };
+  const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  for (const line of src.split(/\r?\n/)) {
+    if (line.trim().startsWith('|')) { const cells = line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()); if (!cells.every(c => /^:?-{3,}:?$/.test(c))) (table = table || []).push(cells); else table = table || []; continue; }
+    flush();
+    const h = line.match(/^(#{1,4})\s+(.*)/), li = line.match(/^\s*[-*]\s+(.*)/), ol = line.match(/^\s*\d+\.\s+(.*)/);
+    if (!(li || ol) && list) { out.push('</ul>'); list = false; }
+    if (h) out.push(`<h${Math.min(3, h[1].length)}>${inline(h[2])}</h${Math.min(3, h[1].length)}>`);
+    else if (li || ol) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inline((li || ol)[1])}</li>`); }
+    else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  flush();
+  if (list) out.push('</ul>');
+  return out.join('\n');
+}
+document.querySelectorAll('#bible .tabs [data-t]').forEach(b => b.onclick = () => openBible(b.dataset.t));
+$('#bibleClose').onclick = () => $('#bible').classList.remove('on');
+$('#bBible').onclick = () => openBible();
+function refreshThumb() { const b = document.querySelector(`.pg[data-ix="${S.pageIx}"] span`); if (b && !b.textContent.endsWith('•')) b.textContent += ' •'; }
+
+// ---------------------------------------------------------------- queue
+async function queue(what, ids) {
+  S.dirty = true; await save();
+  const u = `/queue/${encodeURIComponent(S.issue)}/${what}` + (ids ? `?ids=${ids.join(',')}` : '');
+  const r = await api(u, { method: 'POST' });
+  if (!r.ok) { toast('Could not queue that. Is the studio window still open?'); return null; }
+  const j = await r.json(); S.watching.add(j.queued); poll(); return j.queued;
+}
+async function newTakes(pid, n) {
+  const ids = Array(n).fill(pid);
+  if (await queue('take', ids)) toast(`Queued ${n} new take${n > 1 ? 's' : ''} of ${pid}. They appear here when ComfyUI finishes.`, 4200);
+}
+$('#build').onclick = async () => { if (await queue('build')) toast('Rebuilding the pages… the view refreshes when it is done.', 4200); };
+const seen = {};
+async function poll() {
+  if (!S.issue) return;
+  clearTimeout(poll.h);
+  let list = [];
+  try { list = await (await api(`/status/${encodeURIComponent(S.issue)}`)).json(); } catch (e) { }
+  S.jobs = list;
+  $('#jobs').innerHTML = list.length ? list.map(j => `<div class="job"><div class="st-${j.state}"><b>${j.state}</b> ${esc(j.name.replace(`studio-${S.issue}-`, ''))} <span class="hint">${j.when}</span></div>${j.log && j.log.length ? `<pre>${esc(j.log.join('\n'))}</pre>` : ''}</div>`).join('') : '<p class="hint">Nothing queued from here yet.</p>';
+  let busy = false;
+  for (const j of list) {
+    const was = seen[j.name]; seen[j.name] = j.state;
+    if (j.state === 'waiting' || j.state === 'running') busy = true;
+    if (was && was !== j.state && (j.state === 'done' || j.state === 'failed') || (S.watching.has(j.name) && (j.state === 'done' || j.state === 'failed') && !was)) {
+      S.watching.delete(j.name);
+      if (j.state === 'failed') toast('A queued job failed; its log is in the Queue list.', 5000);
+      else if (j.name.includes('-build-')) { toast('Pages rebuilt.'); await loadLayout(true); }
+      else { toast('New takes are ready.'); await loadTakes(true); }
+    }
+  }
+  poll.h = setTimeout(poll, busy || S.watching.size ? 2500 : 10000);
+}
+
+// ---------------------------------------------------------------- loading
+async function getJSON(u, fallback) { try { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) return fallback; return await r.json(); } catch (e) { return fallback; } }
+async function loadCast() { S.cast = await getJSON('/cast.json', {}) || {}; }
+async function loadIssues() {
+  await loadCast();
+  const list = await getJSON('/issues.json', []);
+  const sel = $('#issueSel');
+  sel.innerHTML = list.map(i => `<option value="${esc(i.id)}" ${i.built ? '' : 'disabled'}>${esc(i.id)}${i.built ? '' : ' (not built yet)'}</option>`).join('');
+  const want = decodeURIComponent(location.hash.slice(1)) || (list.find(i => i.built) || {}).id;
+  if (want && list.some(i => i.id === want && i.built)) sel.value = want;
+  if (sel.value) openIssue(sel.value); else document.querySelector('.stage').insertAdjacentHTML('afterbegin', '<p class="empty">No built comic issues yet. Build one with “Make comic.bat” first.</p>');
+}
+$('#issueSel').onchange = ev => openIssue(ev.target.value);
+async function openIssue(id) {
+  if (S.dirty) { await save(); }
+  S.issue = id; location.hash = encodeURIComponent(id);
+  S.edits = await getJSON(ifile('edits.json'), null) || {};
+  for (const k of ['panels', 'items', 'extra']) S.edits[k] = S.edits[k] || {};
+  S.undo = []; S.redo = []; S.sel = null; S.pageIx = S.pageIx || 0; S.takes = {};
+  await loadLayout(false);
+  setSave('All saved');
+  poll();
+}
+async function loadLayout(keepPage) {
+  const L = await getJSON(ifile('out/layout.json') + '?t=' + Date.now(), null);
+  if (!L) { toast('This issue has no layout yet: rebuild it once.'); return; }
+  const first = !S.layout || S.layout.font_text !== L.font_text;
+  S.layout = L;
+  if (first) await loadFonts(L);
+  S.scores = L.scores || await getJSON(ifile('faces-scores.json'), {}) || {};
+  const n = (L.cover ? 1 : 0) + L.pages.length;
+  if (!keepPage || S.pageIx >= n) S.pageIx = Math.min(S.pageIx, n - 1);
+  $('#pageSel').innerHTML = (L.cover ? ['<option value="0">Cover</option>'] : []).concat(L.pages.map((p, i) => `<option value="${i + (L.cover ? 1 : 0)}">Page ${p.n}</option>`)).join('');
+  $('#pageSel').value = S.pageIx;
+  const stamp = encodeURIComponent(L.built || '');
+  $('#pages').innerHTML = (L.cover ? [{ file: 'pages/cover.png', label: 'Cover', ix: 0 }] : []).concat(L.pages.map((p, i) => ({ file: p.file, label: `Page ${p.n}`, ix: i + (L.cover ? 1 : 0) })))
+    .map(p => `<button class="pg ${p.ix === S.pageIx ? 'sel' : ''}" data-ix="${p.ix}"><img loading="lazy" src="${ifile('out/' + p.file)}?thumb=1&t=${stamp}" alt=""><span>${p.label}</span></button>`).join('');
+  $('#pages').querySelectorAll('.pg').forEach(b => b.onclick = () => goPage(+b.dataset.ix));
+  for (const pg of L.pages) pg.file = 'out/' + pg.file.replace(/^out\//, '');
+  if (L.cover) L.cover.file = 'out/' + L.cover.file.replace(/^out\//, '');
+  $('#warnSec').hidden = !(L.warnings && L.warnings.length);
+  $('#warns').innerHTML = (L.warnings || []).map(w => `<p class="warn">${esc(w)}</p>`).join('');
+  inspector(); draw();
+}
+async function loadTakes(all) {
+  const pg = page(), ids = isCover() ? ['cover'] : pg ? pg.panels.map(p => p.id) : [];
+  const want = all ? new Set([...ids, ...Object.keys(S.takes)]) : new Set(ids);
+  for (const pid of want) S.takes[pid] = await getJSON(`/takes/${encodeURIComponent(S.issue)}/${pid}`, S.takes[pid]);
+  S.scores = await getJSON(ifile('faces-scores.json'), S.scores) || S.scores;
+  inspector(); draw();
+}
+function goPage(ix) {
+  if (!S.layout) return;
+  const n = (S.layout.cover ? 1 : 0) + S.layout.pages.length;
+  S.pageIx = clamp(ix, 0, n - 1); S.sel = null;
+  $('#pageSel').value = S.pageIx;
+  document.querySelectorAll('.pg').forEach(b => b.classList.toggle('sel', +b.dataset.ix === S.pageIx));
+  const cur = document.querySelector('.pg.sel'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+  loadTakes(false); inspector(); draw();
+}
+$('#pageSel').onchange = ev => goPage(+ev.target.value);
+$('#prevPg').onclick = () => goPage(S.pageIx - 1); $('#nextPg').onclick = () => goPage(S.pageIx + 1);
+window.addEventListener('beforeunload', ev => { if (S.dirty) { save(); ev.preventDefault(); ev.returnValue = ''; } });
+loadIssues();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+pillow>=10
+pyyaml>=6
+# only for faces.py (pick takes by likeness):
+opencv-python>=4.8
+numpy

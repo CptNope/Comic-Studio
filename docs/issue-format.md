@@ -1,0 +1,125 @@
+# The issue file (`issue.yaml`)
+
+One file describes a whole issue: its cover, its pages and panels, who and what is in each panel,
+and every caption, balloon and sound effect. `comics/_template/issue.yaml` is a starting point and
+`comics/example-01/issue.yaml` is a complete small issue.
+
+Paths in the file (logo, workflow, fonts) are relative to the issue's folder, then to `comics/`.
+
+## Book details
+
+| Field | What it does |
+| --- | --- |
+| `series`, `number`, `title` | Cover masthead and page footers. |
+| `publisher`, `month`, `price`, `author` | Cover trade dress (corner box, price lines). `price` can be a list. |
+| `logo` | Optional masthead picture. Without it the series name is lettered. `logo_width` (default 1500 px), `logo_pixel_art: false` for smooth scaling. |
+| `fonts` | `{text: ..., display: ...}` to replace Comic Neue (balloons) and Bangers (sound effects, cover). |
+| `text_size` | Balloon text size in page pixels (default 40; the page is 2063 × 3131). |
+| `print_quality` | JPEG quality inside the print PDF (default 88). |
+
+## Painting
+
+| Field | What it does |
+| --- | --- |
+| `style` | Added to every prompt: the look of the book. Copy it between issues so they match. |
+| `negative` | Things the model must never paint (text, panel borders, extra fingers...). `negative_extra` adds more. |
+| `workflow` | The ComfyUI API-format workflow (default `../moss-comic_api.json`). |
+| `engine` | `moss` (default, text to image) or `qwen` (Qwen-Image-Edit-2511 with reference sheets attached; heavier, better likeness). |
+| `takes` | Takes to paint for each new panel (default 1). Three gives you a choice. |
+| `headroom` | `true` asks for a calm area at the top of every panel that has lettering. |
+| `seed` | Change it to get different paintings of the whole issue. |
+| `smart_balloons` | `false` turns off placing balloons away from faces and busy areas. |
+| `characters` | `NAME: "looks only"`. A panel lists who is in it with `cast: [NAME, ...]`, and their looks go into its prompt. |
+| `places` | `key: "description"`. A panel uses one with `place: key`. |
+| `cast_file`, `sheets_dir` | Reference sheets and their descriptions (default `../_cast/cast.json`, `../_cast/sheets`). Used by the `qwen` engine, face matching and the studio's Bible. |
+
+## Pages
+
+`pages:` is a list. Each page has a `layout` and its `panels` in reading order.
+
+**Layouts:** `splash` (1), `splash-inset` (2: full-page art plus an inset), `stack-2`, `stack-3`,
+`wide-2`, `2-wide`, `grid`, `wide-2-wide`, `wide-tall-right`, `wide-wide-2`, `wide-2-2`,
+`wide-3-wide`, `grid-6`.
+`auto` tiles the page from each panel's `shape` with the least cropping (the default when every
+panel has a shape). Leave `layout` out for the default for that many panels, or give your own boxes
+as fractions of the page: `[[0, 0, 1, .5], [0, .5, .5, 1], [.5, .5, 1, 1]]`.
+
+### Panel fields
+
+| Field | What it does |
+| --- | --- |
+| `art` | What happens, framed as a shot: `"close-up: ..."`, `"wide shot: ..."`. |
+| `cast`, `place`, `mood`, `notes` | Who is in it, where, the light and feeling, continuity notes. |
+| `avoid` | Extra negative words for this panel only. |
+| `refs` | Reference sheet ids for this panel (`[ivy, kai]`), shown in the studio and used by the `qwen` engine. |
+| `prompt` | Replaces the whole generated prompt (the studio's **Full prompt** does the same without touching the file). |
+| `caption` | `"One caption"` or `["Two", "captions"]`. `caption_at: bottom` moves it. |
+| `say` | One balloon per line, see below. |
+| `sfx` | A sound effect: `"KRNCH"`. `sfx_at: br` (`bl`, `tr`, `tl`, `c`), `sfx_color: "#FF9A2E"`. |
+| `shape` | `tall`, `square`, `wide` or `banner`. Normally worked out from the panel's box. |
+| `focus` | `[x, y]` where to centre the crop (0..1, default `[0.5, 0.42]`). The studio's Frame art sets this for you. |
+| `pick` | Which take to use. The studio's pick wins over this. |
+| `takes` | Takes to paint for this panel when it's new. |
+| `id` | Normally `p<page>_<panel>` (`p03_2`). Set your own if you like. |
+
+### Balloons (`say`)
+
+```yaml
+say:
+  - "DANA: That's not a rash."                     # talk balloon, tail toward Dana
+  - "MORROW!: Get down!"                           # ! shout balloon
+  - "KAI~: ...where are the other stops?"          # ~ thought balloon
+  - "RADIO: All units, fall back."                 # RADIO square radio balloon
+  - ["DANA@0.25: Left side.", "MORROW@0.75: Right side."]   # [ ] one row, side by side
+```
+
+`WHO@0.25` aims the tail at a spot across the panel (0 is the left edge, 1 the right). Balloons
+avoid faces when they can. In the studio you can drag any of them, re-aim tails in any direction and
+change their words; those edits are kept separately (see [how-it-works.md](how-it-works.md)).
+
+## Cover
+
+`cover:` takes the panel fields (`art`, `cast`, `place`, `refs`, `avoid`, `pick`, `focus`) plus:
+
+| Field | What it does |
+| --- | --- |
+| `blurb` | Lines of cover copy. |
+| `burst` | Lines inside the starburst. `burst_at: [x, y]` in page pixels, `burst_size`, `burst_color`, `burst_text_color`. The burst also hides anything painted under it. |
+| `corner_face` | A panel id whose art fills the corner box. `corner_focus`, `corner_color`. |
+| `tagline` | Small line at the bottom. |
+| `barcode` | The text under the barcode (default "DIRECT EDITION ..."). |
+
+## Back cover
+
+```yaml
+back:
+  type: preview            # next-issue preview
+  panel: p08_4             # a panel's art
+  headline: "Next issue!"
+  bullets: ["Something big is coming."]
+```
+
+```yaml
+back:
+  type: ad                 # a 1990s-style ad, e.g. for your game
+  headline: ["PLAY THE", "GAME!"]
+  screen: back-screen.png  # or screen_panel: p02_1
+  burst: ["Free", "to play!"]
+  bullets: ["...", "..."]
+  tag: "..."
+  cta: "Play now"
+  url: "https://example.com"   # clickable in the PDF
+  footer: "..."
+```
+
+## Rules that keep it looking like a real comic
+
+- **Never put readable names in art prompts.** Places, signs, the comic's title: the model paints
+  them as text. Describe instead (`a grey concrete hospital`), and keep names in captions and
+  balloons, which are lettered.
+- **Keep lettering short.** A panel should be mostly art; `out/report.txt` warns above 60%.
+- **One idea per panel.** If the `art` line needs "and then", it's two panels.
+- **Frame every shot.** Start `art` with the framing (close-up, medium, wide, very wide, over the
+  shoulder, from below). It changes the picture more than any adjective.
+- **Describe people the same way every time.** That's what `characters` is for; don't re-describe
+  them in `art`.

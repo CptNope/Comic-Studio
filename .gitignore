@@ -1,0 +1,17 @@
+# built output and caches
+comics/*/out/
+comics/*/panels/_thumbs/
+comics/*/panels/_work/
+comics/*/edits.bak.json
+__pycache__/
+*.pyc
+*.part
+# queue traffic
+queue/*
+!queue/README.txt
+# downloaded models (see setup/)
+comics/_models/*.onnx
+comics/_cast/cards/*.png
+# your own issues stay yours unless you add them on purpose: uncomment to keep them out of git
+# comics/*
+# !comics/example-01/

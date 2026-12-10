@@ -1,0 +1,66 @@
+# New issue: copy this _template folder, rename it (e.g. my-comic-01), fill this in,
+# then run Make comic.bat (Windows) or ./make-comic.sh (macOS, Linux).
+# Every field: docs/issue-format.md. Working example: comics/example-01/issue.yaml
+
+series: MY COMIC
+number: 1
+title: The First One
+publisher: Your Name Comics
+month: Jan
+price: ["$2.50 US", "$3.25 CAN"]
+author: Your Name
+# logo: logo.png          optional masthead picture in this folder; the series name is lettered otherwise
+workflow: ../moss-comic_api.json
+takes: 1
+
+# Copy style and negative from your last issue so the books match.
+style: "comic book panel art, bold black ink outlines with brush-like line weight, heavy spot blacks, flat colours with a coarse halftone dot texture in the shadows, 1990s independent comic look, limited palette of <your colours>, dramatic lighting, no text, no letters, no speech balloons, no captions, no sound effects, no panel borders"
+negative: "text, letters, words, speech bubble, caption box, sound effect lettering, logo, watermark, signature, panel borders, multiple panels, comic page layout, photorealistic, 3D render, anime style, manga, chibi, glossy digital painting, extra fingers, deformed hands, different face, inconsistent costume, writing on clothing, name tags, lettering on uniforms, signs with words"
+
+characters:
+  HERO: "Hero: describe their look: age, hair, face, clothes, anything they always carry"
+
+places:
+  wall: "a towering grey concrete quarantine wall topped with razor wire, floodlight towers"
+
+cover:
+  art: "the hero alone on top of the wall at night, floodlights behind, the dead massed below"
+  cast: [HERO]
+  place: wall
+  blurb: ["Line one of the cover blurb", "line two!"]
+  burst: ["New", "story!"]
+  corner_face: p01_2
+  tagline: "A My Comic story"
+
+pages:
+  - layout: splash-inset
+    panels:
+      - art: "wide establishing shot: the wall at dusk, seen from far away"
+        place: wall
+        mood: "cold, quiet"
+        caption: "Six months later."
+      - art: "medium shot: the hero checks a rifle on a sandbag post"
+        cast: [HERO]
+        place: wall
+        say:
+          - "HERO: Another quiet night. I hate quiet nights."
+
+  - layout: wide-2-wide
+    panels:
+      - art: "wide shot: ..."
+        place: wall
+        caption: "..."
+      - art: "close-up: ..."
+        cast: [HERO]
+        say:
+          - "HERO!: Shout balloon."
+      - art: "close-up: ..."
+        sfx: "KRAKK"
+      - art: "very wide shot: ..."
+        caption: "To be continued."
+
+back:
+  type: preview
+  panel: p02_4
+  headline: "Next issue!"
+  bullets: ["Something big is coming over the wall."]
