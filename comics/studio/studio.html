@@ -102,6 +102,12 @@
   .drop { display: block; border: 1px dashed var(--line); border-radius: 8px; padding: 16px; text-align: center; color: var(--muted); cursor: pointer; }
   .drop.over { border-color: var(--hi); color: var(--ink); }
   #shErr { color: var(--bad); }
+  .npbox { position: absolute; left: 50%; top: 12vh; transform: translateX(-50%); width: min(560px, 92vw); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .npbox h3 { margin: 0 0 6px; font-size: 16px; }
+  .npbox label { display: block; color: var(--muted); margin: 12px 0 0; }
+  .npbox input[type=text], .npbox textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 5px; color: var(--ink); }
+  .npbox textarea { min-height: 96px; }
+  .npbox label.check { color: var(--ink); display: flex; gap: 8px; align-items: center; }
   .md { max-width: 860px; line-height: 1.6; font-size: 14px; }
   .md h1, .md h2, .md h3 { color: var(--hi); margin: 1.2em 0 .4em; } .md h1 { font-size: 24px; } .md h2 { font-size: 19px; } .md h3 { font-size: 16px; }
   .md code { background: var(--panel2); padding: 0 4px; border-radius: 4px; }
@@ -115,6 +121,7 @@
   <header>
     <h1>COMIC STUDIO</h1>
     <select id="projSel" title="Project: a comic series with its own issues, sheets and bible"></select>
+    <button id="newProj" title="Start a new comic series with its own issues, sheets and bible">+ Project</button>
     <select id="issueSel" title="Issue"></select>
     <div class="sep"></div>
     <button id="prevPg" title="Previous page (Page Up)">◀</button>
@@ -165,6 +172,18 @@
 </div>
 <div id="toast"></div>
 <div class="overlay" id="lightbox"><img alt=""><p></p></div>
+<div class="overlay" id="npOverlay"><div class="npbox">
+  <h3>New project</h3>
+  <p class="hint" style="margin-top:0">A project is one comic series, with its own issues, reference sheets and series bible.</p>
+  <label>Name<input type="text" id="npName" placeholder="e.g. Lantern Street" maxlength="60" spellcheck="false"></label>
+  <p class="hint" id="npFolder"></p>
+  <label>Look <span class="hint">(style words added to every painting of its panels and sheets)</span>
+    <textarea id="npStyle" spellcheck="false"></textarea></label>
+  <div class="row"><label style="min-width:0">Copy the look from</label><select id="npCopy"></select></div>
+  <label class="check"><input type="checkbox" id="npIssue" checked> Start issue 1 from the template</label>
+  <p class="hint" id="npErr" style="color:var(--bad)"></p>
+  <div class="row" style="justify-content:flex-end"><button id="npCancel">Cancel</button><button id="npMake" class="primary">Make project</button></div>
+</div></div>
 <div class="overlay" id="bible"><div class="box">
   <div class="tabs"><button data-t="cast" class="on">Cast, props &amp; places</button><button data-t="bible">Comic bible</button><button data-t="issue">This issue's style</button><span class="grow"></span><button id="bibleClose">Close (Esc)</button></div>
   <div class="body" id="bibleBody"></div>
@@ -715,7 +734,7 @@ function panelInspector(pid) {
 function sheetUrl(id, thumb) { const i = (S.cast.info || {})[id]; return i && i.file ? pfile('sheets/' + i.file) + `?v=${i.stamp}${thumb ? '&thumb=1' : ''}` : null; }
 function lightbox(src, caption) { const lb = $('#lightbox'); lb.querySelector('img').src = src; lb.querySelector('p').textContent = caption || ''; lb.classList.add('on'); }
 $('#lightbox').onclick = () => $('#lightbox').classList.remove('on');
-function closeOverlays() { let was = false; for (const id of ['#lightbox', '#bible']) if ($(id).classList.contains('on')) { $(id).classList.remove('on'); was = true; } return was; }
+function closeOverlays() { let was = false; for (const id of ['#lightbox', '#npOverlay', '#bible']) if ($(id).classList.contains('on')) { $(id).classList.remove('on'); was = true; } return was; }
 let bibleTab = 'cast', bibleMd = null, sheetSel = null;
 function projName() { const p = S.projects.find(q => q.id === S.project); return p ? p.name : ''; }
 function usedRefs() { return new Set((S.layout ? [S.layout.cover || {}, ...S.layout.pages.flatMap(pg => pg.panels)] : []).flatMap(p => p.refs || [])); }
@@ -924,6 +943,30 @@ async function loadProjects() {
   await openProject(pid, want);
 }
 $('#projSel').onchange = ev => openProject(ev.target.value);
+const DEFAULT_LOOK = 'comic book panel art, bold black ink outlines with brush-like line weight, heavy spot blacks, flat colours with a coarse halftone dot texture in the shadows, 1990s independent comic look, dramatic lighting, no text, no letters, no speech balloons, no captions, no sound effects, no panel borders';
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+$('#newProj').onclick = () => {
+  $('#npName').value = ''; $('#npErr').textContent = ''; $('#npFolder').textContent = '';
+  $('#npStyle').value = DEFAULT_LOOK; $('#npIssue').checked = true;
+  $('#npCopy').innerHTML = '<option value="">(a plain comic look)</option>' + S.projects.filter(p => p.style).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  $('#npOverlay').classList.add('on'); $('#npName').focus();
+};
+$('#npName').oninput = () => { const s = slug($('#npName').value); $('#npFolder').textContent = s ? `Folder: comics/${s}/` : ''; };
+$('#npCopy').onchange = () => { const p = S.projects.find(q => q.id === $('#npCopy').value); $('#npStyle').value = p ? p.style : DEFAULT_LOOK; };
+$('#npCancel').onclick = () => $('#npOverlay').classList.remove('on');
+$('#npOverlay').onclick = ev => { if (ev.target.id === 'npOverlay') $('#npOverlay').classList.remove('on'); };
+$('#npMake').onclick = async () => {
+  const name = $('#npName').value.trim(), err = m => $('#npErr').textContent = m;
+  if (!slug(name)) { err('Give it a name with at least one letter or digit.'); return; }
+  if (S.projects.some(p => p.id === slug(name))) { err('There is already a project in that folder. Pick another name.'); return; }
+  const r = await api('/projects', { method: 'POST', body: JSON.stringify({ name, style: $('#npStyle').value, issue: $('#npIssue').checked }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.id) { err(j.error || 'Could not make it. Is the studio window still open?'); return; }
+  $('#npOverlay').classList.remove('on');
+  location.hash = 'p:' + j.id; await loadProjects();
+  toast(`Made ${name}. Start with its characters and places: + New sheet.` + ($('#npIssue').checked ? ` Issue 1 is in comics/${j.id}/${j.id}-01/issue.yaml.` : ''), 7000);
+  sheetSel = null; openBible('cast');
+};
 async function openProject(pid, want) {
   if (S.dirty) await save();
   S.project = pid; bibleMd = null; sheetSel = null;
@@ -934,7 +977,8 @@ async function openProject(pid, want) {
   const pick = (want && p.issues.some(i => i.id === want && i.built)) ? want : (p.issues.find(i => i.built) || {}).id;
   if (pick) { sel.value = pick; await openIssue(pick); }
   else {
-    emptyStage(p.issues.length ? 'No built issues in this project yet. Build one with “Make comic.bat” (or comic.py build) first. Its reference sheets are under Bible (B).'
+    sel.selectedIndex = 0;
+    emptyStage(p.issues.length ? 'No built issues in this project yet. Make its reference sheets under Bible (B), write the issue file, then paint and build it with “Make comic.bat”.'
       : 'This project has no issues yet. Its reference sheets are under Bible (B): describe and paint them before the first issue.');
     location.hash = 'p:' + pid; poll();
   }

@@ -1,6 +1,6 @@
 # New issue: copy this _template folder, rename it (e.g. my-comic-01), fill this in,
 # then run Make comic.bat (Windows) or ./make-comic.sh (macOS, Linux).
-# Every field: docs/issue-format.md. Working example: comics/example-01/issue.yaml
+# Every field: docs/issue-format.md. Working example: comics/lantern-street/example-01/issue.yaml
 
 series: MY COMIC
 number: 1

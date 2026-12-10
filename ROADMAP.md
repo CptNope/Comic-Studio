@@ -28,13 +28,13 @@ welcome: open an issue to talk about anything here.
   or place views), redraw with a change, upload your own picture, choose the version in use; old
   sheets kept
 - ✅ `sheets.py` for the same from the command line
+- ✅ **New project from the studio:** name, look (or copy another project's), issue 1 from the template
 
 ## 0.2: Easier to start 📋
 
 - 📋 **One-step setup.** `setup/install.py`: finds ComfyUI, copies the add-on, downloads the models,
   runs the checks.
-- 📋 **New project and new issue from the studio.** Make a series folder or an issue from the
-  template and open it.
+- 📋 **New issue from the studio,** and editing the script in a form.
 - 📋 **Rebuild face ID cards from the studio** when a character's sheet changes.
 - 📋 **Edit the script in the studio.** Panel art, cast and place fields in a form, written back to
   `issue.yaml` (keeping comments).

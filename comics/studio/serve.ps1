@@ -65,12 +65,8 @@ function Issue-Dir([string]$iid) {
   return $null
 }
 function Project-Name([string]$pid_, [string]$dir) {
-  $f = Join-Path $dir 'project.yaml'
-  if (Test-Path -LiteralPath $f) {
-    foreach ($line in [IO.File]::ReadAllLines($f)) {
-      if ($line -match '^name:\s*["'']?(.+?)["'']?\s*$') { return $Matches[1] }
-    }
-  }
+  $n = Yaml-Line (Join-Path $dir 'project.yaml') 'name'
+  if ($n) { return $n }
   if ($pid_ -eq '_') { return 'Main' }
   return (Get-Culture).TextInfo.ToTitleCase($pid_.Replace('-', ' '))
 }
@@ -88,6 +84,55 @@ function Get-IssuesIn([string]$pid_) {
   }
   return ,$list
 }
+function Yaml-Line([string]$f, [string]$key) {
+  # a top-level "key: value" line of a YAML file, unquoted (enough for name and style)
+  if (-not (Test-Path -LiteralPath $f)) { return '' }
+  foreach ($line in [IO.File]::ReadAllLines($f)) {
+    if ($line -match ('^' + $key + ':\s*(.+?)\s*$')) {
+      $v = $Matches[1]
+      if ($v.StartsWith('"')) { try { return [string]($v | ConvertFrom-Json) } catch { return $v.Trim('"') } }
+      return $v.Trim("'")
+    }
+  }
+  return ''
+}
+function Project-Style([string]$pid_) {
+  $dir = Project-Dir $pid_
+  $s = Yaml-Line (Join-Path $dir 'project.yaml') 'style'
+  if ($s) { return $s }
+  foreach ($f in (Get-ChildItem -LiteralPath $dir -Directory | ForEach-Object { Join-Path $_.FullName 'issue.yaml' } | Where-Object { Test-Path -LiteralPath $_ } |
+                  Sort-Object { (Get-Item -LiteralPath $_).LastWriteTime } -Descending)) {
+    $s = Yaml-Line $f 'style'; if ($s) { return $s }
+  }
+  return ''
+}
+function Q([string]$s) { return (ConvertTo-Json -InputObject $s -Compress) }
+function New-Project([string]$name, [string]$style, [bool]$issue) {
+  # comics\<slug>\ with project.yaml, an empty _cast\ and, if asked, issue 1 from the template
+  $name = ($name -replace '\s+', ' ').Trim(); if ($name.Length -gt 60) { $name = $name.Substring(0, 60) }
+  $id = ($name.ToLower() -replace '[^a-z0-9]+', '-').Trim('-'); if ($id.Length -gt 40) { $id = $id.Substring(0, 40).Trim('-') }
+  if (-not $name -or -not $id -or $id -eq 'studio' -or $id -eq 'fonts' -or (Test-Path -LiteralPath ($comics + $id))) { return $null }
+  $style = ($style -replace '\s+', ' ').Trim(); if ($style.Length -gt 2000) { $style = $style.Substring(0, 2000) }
+  $d = $comics + $id
+  [void][IO.Directory]::CreateDirectory((Join-Path $d '_cast\sheets'))
+  $py = "# One comic series: its issues are the folders next to this file; its reference sheets,`n# cast.json and series bible are in _cast/. Made by the comic studio.`nname: $(Q $name)`n"
+  if ($style) { $py += "style: $(Q $style)`n" }
+  Write-Text (Join-Path $d 'project.yaml') $py
+  Write-Text (Join-Path $d '_cast\cast.json') "{}`n"
+  Write-Text (Join-Path $d '_cast\comic-bible.md') "# $name`n`nThe series bible: what the story is, who is in it, where it happens and how it looks.`nThe studio shows this under Bible.`n`n## The series`n`n## Cast`n`n## Places`n`n## Look`n"
+  $tpl = Join-Path $comics '_template\issue.yaml'
+  if ($issue -and (Test-Path -LiteralPath $tpl)) {
+    $lines = foreach ($line in [IO.File]::ReadAllLines($tpl)) {
+      if ($line -match '^series: ') { 'series: ' + (Q $name.ToUpper()) }
+      elseif ($line -match '^  tagline: ') { '  tagline: ' + (Q "A $name story") }
+      elseif ($style -and $line -match '^style: ') { 'style: ' + (Q $style) }
+      else { $line }
+    }
+    [void][IO.Directory]::CreateDirectory((Join-Path $d "$id-01"))
+    Write-Text (Join-Path $d "$id-01\issue.yaml") (($lines -join "`n") + "`n")
+  }
+  return $id
+}
 function Get-Projects {
   $ids = @('_')
   foreach ($d in Get-ChildItem -LiteralPath $comics -Directory | Sort-Object Name) { if (Project-Dir $d.Name) { $ids += $d.Name } }
@@ -98,7 +143,7 @@ function Get-Projects {
     $sd = Join-Path $dir '_cast\sheets'
     $n = 0; if (Test-Path -LiteralPath $sd) { $n = @(Get-ChildItem -LiteralPath $sd -File | Where-Object { $_.Extension -match '^\.(png|jpg|jpeg)$' }).Count }
     if ($p -eq '_' -and $iss.Count -eq 0 -and $n -eq 0 -and $ids.Count -gt 1) { continue }
-    $out += [ordered]@{ id = $p; name = (Project-Name $p $dir); issues = $iss; sheets = $n }
+    $out += [ordered]@{ id = $p; name = (Project-Name $p $dir); issues = $iss; sheets = $n; style = (Project-Style $p) }
   }
   return ,$out
 }
@@ -265,6 +310,16 @@ while ($listener.IsListening) {
     }
     elseif ($path -eq '/favicon.ico') { $res.StatusCode = 204 }
     elseif ($path -eq '/projects.json') { $bytes = Json (Get-Projects) }
+    elseif ($path -eq '/projects' -and $method -eq 'POST') {
+      # {"name", "style", "issue": true}: a new comic series
+      if (-not $authed) { $res.StatusCode = 403 }
+      else {
+        $r2 = [Text.Encoding]::UTF8.GetString((Read-Body $req 1MB)) | ConvertFrom-Json
+        $id = New-Project ([string]$r2.name) ([string]$r2.style) ([bool]$r2.issue)
+        if ($id) { $bytes = Json ([ordered]@{ id = $id }) }
+        else { $res.StatusCode = 409; $bytes = Json ([ordered]@{ error = 'That name is empty or already used.' }) }
+      }
+    }
     elseif ($path -eq '/issues.json') { $all = @(); foreach ($p in (Get-Projects)) { $all += $p.issues }; $bytes = Json $all }
     elseif ($parts[0] -eq 'p' -and $parts.Count -ge 3 -and (Project-Dir $parts[1])) {
       # /p/<project>/...: a project's reference sheets, bible and sheet jobs
@@ -388,9 +443,8 @@ while ($listener.IsListening) {
         $bytes = Json ([ordered]@{ queued = (Add-Job $name $o) })
       }
     }
-    if ($res.StatusCode -ne 200) { }
-    elseif ($bytes) { $res.ContentType = $type; $res.ContentLength64 = $bytes.Length; $res.OutputStream.Write($bytes, 0, $bytes.Length) }
-    else { $res.StatusCode = 404 }
+    if ($bytes) { $res.ContentType = $type; $res.ContentLength64 = $bytes.Length; $res.OutputStream.Write($bytes, 0, $bytes.Length) }
+    elseif ($res.StatusCode -eq 200) { $res.StatusCode = 404 }
   } catch { try { $res.StatusCode = 500 } catch { } ; Write-Host ('  ! ' + $_.Exception.Message) }
   finally { try { $res.Close() } catch { } }
 }

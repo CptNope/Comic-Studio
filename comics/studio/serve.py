@@ -97,12 +97,9 @@ def issue_dir(iid):
 
 
 def project_name(pid, d):
-    f = os.path.join(d, 'project.yaml')
-    if os.path.exists(f):
-        for line in open(f, encoding='utf-8', errors='replace'):
-            m = re.match(r'^name:\s*["\']?(.+?)["\']?\s*$', line)
-            if m:
-                return m.group(1)
+    n = yaml_line(os.path.join(d, 'project.yaml'), 'name')
+    if n:
+        return n
     return 'Main' if pid == '_' else pid.replace('-', ' ').title()
 
 
@@ -119,6 +116,74 @@ def issues_in(pid):
     return out
 
 
+def yaml_line(f, key):
+    """A top-level `key: value` line of a YAML file, unquoted (enough for name and style)."""
+    try:
+        for line in open(f, encoding='utf-8', errors='replace'):
+            m = re.match(rf'^{key}:\s*(.+?)\s*$', line)
+            if m:
+                v = m.group(1)
+                if v.startswith('"'):
+                    try:
+                        return json.loads(v)
+                    except ValueError:
+                        return v.strip('"')
+                return v.strip("'")
+    except OSError:
+        pass
+    return ''
+
+
+def project_style(pid):
+    d = project_dir(pid)
+    s = yaml_line(os.path.join(d, 'project.yaml'), 'style')
+    if s:
+        return s
+    issues = sorted(glob.glob(os.path.join(d, '*', 'issue.yaml')), key=os.path.getmtime, reverse=True)
+    for f in issues:
+        s = yaml_line(f, 'style')
+        if s:
+            return s
+    return ''
+
+
+def slug(name):
+    return re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')[:40]
+
+
+def new_project(name, style, first_issue):
+    """comics/<slug>/ with project.yaml, an empty _cast/ and, if asked, issue 1 from the template."""
+    name = ' '.join(str(name).split())[:60]
+    pid = slug(name)
+    if not name or not pid or pid in NOT_PROJECTS or os.path.exists(os.path.join(COMICS, pid)):
+        return None
+    style = ' '.join(str(style or '').split())[:2000]
+    d = os.path.join(COMICS, pid)
+    os.makedirs(os.path.join(d, '_cast', 'sheets'))
+    with open(os.path.join(d, 'project.yaml'), 'w', encoding='utf-8') as f:
+        f.write('# One comic series: its issues are the folders next to this file; its reference sheets,\n'
+                '# cast.json and series bible are in _cast/. Made by the comic studio.\n'
+                f'name: {json.dumps(name, ensure_ascii=False)}\n')
+        if style:
+            f.write(f'style: {json.dumps(style, ensure_ascii=False)}\n')
+    with open(os.path.join(d, '_cast', 'cast.json'), 'w', encoding='utf-8') as f:
+        f.write('{}\n')
+    with open(os.path.join(d, '_cast', 'comic-bible.md'), 'w', encoding='utf-8') as f:
+        f.write(f'# {name}\n\nThe series bible: what the story is, who is in it, where it happens and how it looks.\n'
+                'The studio shows this under Bible.\n\n## The series\n\n## Cast\n\n## Places\n\n## Look\n')
+    tpl = os.path.join(COMICS, '_template', 'issue.yaml')
+    if first_issue and os.path.exists(tpl):
+        t = open(tpl, encoding='utf-8').read()
+        t = re.sub(r'(?m)^series: .*$', 'series: ' + json.dumps(name.upper(), ensure_ascii=False), t)
+        t = re.sub(r'(?m)^  tagline: .*$', '  tagline: ' + json.dumps(f'A {name} story', ensure_ascii=False), t)
+        if style:
+            t = re.sub(r'(?m)^style: .*$', lambda m: 'style: ' + json.dumps(style, ensure_ascii=False), t)
+        os.makedirs(os.path.join(d, f'{pid}-01'))
+        with open(os.path.join(d, f'{pid}-01', 'issue.yaml'), 'w', encoding='utf-8') as f:
+            f.write(t)
+    return pid
+
+
 def projects():
     ids = ['_'] + [n for n in sorted(os.listdir(COMICS)) if project_dir(n)]
     out = []
@@ -128,7 +193,7 @@ def projects():
         sheets = glob.glob(os.path.join(d, '_cast', 'sheets', '*.*'))
         if pid == '_' and not iss and not sheets and len(ids) > 1:
             continue                       # an empty comics/ folder next to series folders
-        out.append({'id': pid, 'name': project_name(pid, d), 'issues': iss, 'sheets': len(sheets)})
+        out.append({'id': pid, 'name': project_name(pid, d), 'issues': iss, 'sheets': len(sheets), 'style': project_style(pid)})
     return out
 
 
@@ -363,6 +428,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         parts = unquote(u.path).strip('/').split('/')
+        if parts == ['projects']:              # {"name", "style", "issue": true}: a new comic series
+            if not self.authorised():
+                return self.send(403)
+            try:
+                req = json.loads(self.body(1 << 20).decode('utf-8'))
+            except ValueError:
+                return self.send(400)
+            pid = new_project(req.get('name', ''), req.get('style', ''), bool(req.get('issue')))
+            return self.json({'id': pid}) if pid else self.json({'error': 'That name is empty or already used.'}, 409)
         if parts[0] == 'queue' and len(parts) == 3 and issue_dir(parts[1]):
             if not self.authorised():
                 return self.send(403)

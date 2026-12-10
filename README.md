@@ -174,8 +174,9 @@ the panel workflow uses. Then paint the example's missing art for real:
 
 ## Make your first issue
 
-1. Make a folder for your series, e.g. `comics/my-comic/`, with a `project.yaml` (`name: My Comic`)
-   and a `_cast/` folder. Copy `comics/_template` into it as `my-comic-01` and edit its
+1. In the studio press **+ Project**, name your series and set its look; leave "Start issue 1 from
+   the template" on. (By hand: a folder `comics/my-comic/` with a `project.yaml` saying
+   `name: My Comic`, and `comics/_template` copied into it as `my-comic-01`.) Then edit the issue's
    `issue.yaml`. The [issue file reference](docs/issue-format.md) explains every field;
    `comics/lantern-street/example-01` is a complete small issue. (Issues kept directly in `comics/`
    work too; they form the "Main" project.)
@@ -206,7 +207,7 @@ Writing tips that matter:
 | **Add a balloon** | Add balloon (N), click in a panel, type. |
 | **New takes** | Add direction and things to avoid, or open **Full prompt** and rewrite it, then **Paint 1 new take** or **Paint 3**. **New take of every panel on this page** repaints a page. |
 | **Source art** | The reference sheets used for the panel; click to enlarge. |
-| **Projects** | The first menu switches between series; the second between that series' issues. |
+| **Projects** | The first menu switches between series; the second between that series' issues. **+ Project** starts a new series: its name, its look (or copy another project's), and optionally issue 1 from the template. |
 | **Bible (B)** | The project's reference sheets (click one to edit, paint, redraw or replace it), its series bible (`_cast/comic-bible.md`), and the issue's style and negative words. |
 | **Rebuild pages** | Queues a real build with your edits; the view refreshes when it's done. |
 | **Faces (F) / Built page (C)** | Show detected faces; compare the live preview with the last built page. |

@@ -134,7 +134,8 @@ header, a fresh random key baked into the page each run, so other sites can't wr
 | `GET /c/<issue>/<file>` | A file inside the issue (`?thumb=1` for a small JPEG). Missing `edits.json`, `faces-scores.json`, `takes-source.json` return `{}`. |
 | `GET /takes/<issue>/<panel id>` | The panel's take files. |
 | `GET /status/<issue>` | The studio's recent queue jobs for the issue, with the last log lines. |
-| `GET /projects.json` | Every project with its name, issues and number of sheets. |
+| `GET /projects.json` | Every project with its name, issues, number of sheets and look (style words). |
+| `POST /projects` | `{"name", "style", "issue": true}`: make `comics/<slug>/` with `project.yaml`, an empty `_cast/` and a bible stub, and issue 1 from the template if asked. |
 | `GET /p/<project>/cast.json` | The project's sheets: descriptions, files, kinds, number of versions. |
 | `GET /p/<project>/sheet/<id>` | One sheet: description, kind, current file, every version, the version in use. |
 | `GET /p/<project>/f/<file under _cast>` | A sheet or version image (`?thumb=1` for a small JPEG). |

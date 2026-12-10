@@ -16,6 +16,11 @@ An issue shows up once it has been built at least once.
 The two menus at the top pick the **project** (a comic series) and the **issue**. A project with no
 built issue yet still opens: its sheets and bible are under **Bible** (B).
 
+**+ Project** starts a new series: give it a name (its folder is made from it, e.g.
+`comics/rust-and-static/`), set its look (the style words for its panels and sheets, or copy
+another project's), and choose whether to start issue 1 from the template. It opens on its empty
+reference sheets, ready for **+ New sheet**.
+
 The page list is on the left, the page in the middle, and on the right whatever you selected: a
 balloon, caption or sound effect, then its panel (takes, framing, source art, repainting), then
 the queue and the last build's warnings.
