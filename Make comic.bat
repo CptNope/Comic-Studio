@@ -8,6 +8,7 @@ set "ISSUE=%~1"
 if not defined ISSUE (
   echo Comic issues:
   for /d %%D in (comics\*) do if exist "%%D\issue.yaml" echo    %%~nxD
+  for /d %%D in (comics\*) do for /d %%E in ("%%D\*") do if exist "%%E\issue.yaml" echo    %%~nxD\%%~nxE
   echo.
   set /p "NAME=Which issue? "
   set "ISSUE=%~dp0comics\!NAME!\issue.yaml"

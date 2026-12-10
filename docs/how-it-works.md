@@ -14,12 +14,40 @@ does, which files it reads and writes, and the rules that keep hand edits safe.
 | `pixel_clean.py` | Imported by `pipeline.py` (shared engine; not used by comics directly). |
 | `faces.py` | YuNet face detection plus SFace recognition: ID cards from reference sheets, scores every take, picks the best, lists weak faces. |
 | `import_takes.py` | Copies outside images in as labelled takes. |
+| `sheets.py` | Paints reference sheets from their descriptions (the project's text-to-image workflow), redraws them with a change (Qwen-Image-Edit-2511), and makes a version the sheet. |
 | `comfyui-node/comic_studio_queue` | A ComfyUI custom node with no nodes: a background thread that watches `queue/` and runs `pipeline.py` jobs with ComfyUI's own Python and URL. |
 | `comics/studio/` | `studio.html` (the editor, one file, no build step), `serve.ps1` (Windows PowerShell server) and `serve.py` (Python server). Both servers have the same endpoints. |
 
 The engine files (`comfy.py`, `pipeline.py`, `models.py`, `pixel_clean.py`) are shared with the
 comfyui-sprites game-art tools, which is why `pipeline.py` knows about sprites. Slimming that down is
 on the [roadmap](../ROADMAP.md).
+
+## Projects
+
+A project is a comic series: `comics/` itself (id `_`, the "Main" project) or a folder
+`comics/<id>/` that has a `project.yaml` or a `_cast/` folder and no `issue.yaml` of its own. Its
+issues are the folders inside it with an `issue.yaml`. The studio calls an issue of a series folder
+`<project>~<issue>` (for example `lantern-street~example-01`); issues directly in `comics/` keep
+their plain name.
+
+`project.yaml` is optional: `name` (shown in the studio), and for new sheets `style` and
+`workflow` (otherwise the newest issue's `style` and `workflow` are used). Issues in a series folder
+find shared files (`moss-comic_api.json`, `fonts/`) in `comics/` when they aren't in the series
+folder, and their default `cast_file` / `sheets_dir` (`../_cast/...`) point at the series' own
+`_cast/`. `faces.py plan` uses the series' own `_cast/cards` when it exists.
+
+## Files a project's `_cast/` collects
+
+| File | Written by | What it holds |
+| --- | --- | --- |
+| `sheets/<id>.png` | you, the studio, `sheets.py use` | The sheet in use. |
+| `cast.json` | you, the studio | `{"<id>": "description"}`. `cast.bak.json` is the version before the studio's last save. |
+| `comic-bible.md` | you | The series bible. |
+| `sheet-takes/<id>/take-NN.png` | `sheets.py`, the studio (uploads) | Every version of a sheet. |
+| `sheet-takes/<id>/takes.json` | `sheets.py`, the studio | `kind`, `used` (the version in use) and `takes`: how each version was made (`painted` with its prompt and seed, `redrawn` with the change, `uploaded` with the file name). |
+| `sheets-old/` | the studio, `sheets.py use` | Sheets that were replaced. |
+| `jobs/<name>.sheets.json` | the studio | Queued sheet paintings: `{"project": "comics/x", "items": [{"id", "mode": "paint" or "edit", "kind", "text", "takes", "from"}]}`. |
+| `cards/` | `faces.py cards` | Face ID cards for likeness picking. |
 
 ## Files an issue folder collects
 
@@ -106,7 +134,15 @@ header, a fresh random key baked into the page each run, so other sites can't wr
 | `GET /c/<issue>/<file>` | A file inside the issue (`?thumb=1` for a small JPEG). Missing `edits.json`, `faces-scores.json`, `takes-source.json` return `{}`. |
 | `GET /takes/<issue>/<panel id>` | The panel's take files. |
 | `GET /status/<issue>` | The studio's recent queue jobs for the issue, with the last log lines. |
-| `GET /cast.json`, `/cast/<file>`, `/bible.md` | Sheet list with descriptions, a sheet image, the series bible. |
+| `GET /projects.json` | Every project with its name, issues and number of sheets. |
+| `GET /p/<project>/cast.json` | The project's sheets: descriptions, files, kinds, number of versions. |
+| `GET /p/<project>/sheet/<id>` | One sheet: description, kind, current file, every version, the version in use. |
+| `GET /p/<project>/f/<file under _cast>` | A sheet or version image (`?thumb=1` for a small JPEG). |
+| `GET /p/<project>/bible.md`, `/p/<project>/status` | The series bible; the project's queued sheet jobs. |
+| `PUT /p/<project>/cast/<id>` | `{"desc", "kind"}`: save a sheet's description and kind. |
+| `PUT /p/<project>/upload/<id>` | A PNG or JPEG body: a new version, made the sheet. |
+| `POST /p/<project>/use/<id>?take=N` | Make version N the sheet. |
+| `POST /p/<project>/paint/<id>` | `{"mode": "paint" or "edit", "text", "takes", "kind", "from"}`: queue new versions. |
 | `GET /fonts/<file>` | Lettering fonts, so the preview matches the build. |
 | `PUT /save/<issue>` | Writes `edits.json` (keeps `edits.bak.json`). |
 | `POST /queue/<issue>/build` | Queues a build with edits. |
@@ -124,6 +160,7 @@ it, appends output to `<name>.log`, writes `<name>.result.json`, and finally ren
 | `... "only": ["p01_1", "cover"], "skip_finalize": true` | One new take of each, no build. |
 | `... "only": ["build"]` | Build only. |
 | `{"cmd": "pipeline", "config": "comics/x/issue.facefix.json"}` | Redraw weak faces (adds takes). |
+| `{"cmd": "pipeline", "config": "comics/x/_cast/jobs/<name>.sheets.json"}` | Paint or redraw reference sheets (adds versions). |
 | `{"cmd": "pipeline", "config": "setup/moss.models.json", "only": ["download"]}` | Background model download. |
 | `{"cmd": "status"}`, `{"cmd": "check"}` | ComfyUI status; sprite-tools model check. |
 
@@ -153,6 +190,6 @@ preview mirrors `comic.py`'s lettering (fonts, balloon shapes, tails), so if you
 For quick testing without Windows or ComfyUI:
 
 ```sh
-python comic.py build comics/example-01/issue.yaml --quick
+python comic.py build comics/lantern-street/example-01/issue.yaml --quick
 python comics/studio/serve.py --no-browser
 ```

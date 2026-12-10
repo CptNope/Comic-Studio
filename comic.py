@@ -163,6 +163,9 @@ class Issue:
             full = os.path.join(root, p)
             if os.path.exists(full):
                 return full
+        shared = os.path.join(HERE, 'comics', os.path.basename(p))   # a series folder using the shared workflow
+        if os.path.isfile(shared):
+            return shared
         return os.path.join(base or self.dir, p)
 
     def pedit(self, pid):

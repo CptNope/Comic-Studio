@@ -81,6 +81,27 @@
   .castcard div { padding: 8px 10px; font-size: 12.5px; }
   .castcard b { display: block; color: var(--hi); margin-bottom: 3px; }
   .castcard.used { border-color: var(--rot); }
+  button.castcard { padding: 0; text-align: left; display: block; width: 100%; font: inherit; color: inherit; white-space: normal; }
+  button.castcard:hover { border-color: var(--hi); }
+  .castcard em { display: block; font-style: normal; color: var(--muted); font-size: 11.5px; margin-bottom: 3px; }
+  .noimg { display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 2; background: repeating-linear-gradient(45deg, #15131a 0 12px, #1b1822 12px 24px); color: var(--muted); font-size: 12.5px; text-align: center; padding: 10px; }
+  .sheetedit { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 22px; align-items: start; }
+  .sheetedit h4 { font: 600 12px/1 var(--sans); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 18px 0 8px; }
+  .sheetedit h4:first-child { margin-top: 0; }
+  .sheetedit textarea { width: 100%; min-height: 84px; box-sizing: border-box; }
+  .sheetedit input[type=text] { width: 100%; box-sizing: border-box; }
+  .shcur { width: 100%; border-radius: 8px; border: 1px solid var(--line); background: #000; cursor: zoom-in; display: block; }
+  .shtakes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .shtake { background: var(--panel); border: 2px solid transparent; border-radius: 8px; overflow: hidden; position: relative; }
+  .shtake.sel { border-color: var(--rot); }
+  .shtake img { width: 100%; display: block; aspect-ratio: 3 / 2; object-fit: cover; cursor: zoom-in; background: #000; }
+  .shtake b { position: absolute; left: 5px; top: 5px; background: #000c; padding: 1px 6px; border-radius: 4px; font-size: 11.5px; }
+  .shtake div { padding: 5px 7px; font-size: 11.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .shtake div span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shtake div button { padding: 3px 8px; font-size: 11.5px; }
+  .drop { display: block; border: 1px dashed var(--line); border-radius: 8px; padding: 16px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.over { border-color: var(--hi); color: var(--ink); }
+  #shErr { color: var(--bad); }
   .md { max-width: 860px; line-height: 1.6; font-size: 14px; }
   .md h1, .md h2, .md h3 { color: var(--hi); margin: 1.2em 0 .4em; } .md h1 { font-size: 24px; } .md h2 { font-size: 19px; } .md h3 { font-size: 16px; }
   .md code { background: var(--panel2); padding: 0 4px; border-radius: 4px; }
@@ -93,6 +114,7 @@
 <div class="app">
   <header>
     <h1>COMIC STUDIO</h1>
+    <select id="projSel" title="Project: a comic series with its own issues, sheets and bible"></select>
     <select id="issueSel" title="Issue"></select>
     <div class="sep"></div>
     <button id="prevPg" title="Previous page (Page Up)">◀</button>
@@ -115,6 +137,7 @@
   </header>
   <nav class="pages" id="pages"></nav>
   <main class="stage" id="stage">
+    <p class="empty" id="emptyMsg" hidden></p>
     <canvas id="cv"></canvas>
     <div class="zoom"><button id="zOut" title="Zoom out (-)">−</button><button id="zFit" title="Fit the page (0)">Fit</button><button id="zIn" title="Zoom in (+)">+</button></div>
   </main>
@@ -156,6 +179,7 @@ const S = {
   issue: null, layout: null, edits: null, scores: {}, takes: {}, pageIx: 0, zoom: 0, mode: 'sel',
   sel: null,            // {pid, iid} (item) or {pid} (panel only)
   faces: false, built: false, cast: {}, undo: [], redo: [], dirty: false, saving: false, jobs: [], watching: new Set(),
+  project: null, projects: [],   // project: a comic series ('_' is comics/ itself)
 };
 const imgs = new Map();
 function img(src) {
@@ -166,6 +190,9 @@ function img(src) {
 const toast = (msg, ms = 2600) => { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', ms); };
 const api = (u, o = {}) => fetch(u, Object.assign({ cache: 'no-store' }, o, { headers: Object.assign({ 'X-Studio-Token': TOKEN }, o.headers || {}) }));
 const ifile = rel => `/c/${encodeURIComponent(S.issue)}/${rel}`;
+const proj = () => encodeURIComponent(S.project || '_');
+const pfile = rel => `/p/${proj()}/f/${rel}`;
+const KINDS = ['character', 'creature', 'prop', 'place'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r3 = v => Math.round(v * 1000) / 1000;
 
@@ -601,6 +628,7 @@ function removeOrHide() {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function inspector() {
   const is = $('#itemSec'), ps = $('#panelSec');
+  if (!S.layout) { is.hidden = true; ps.innerHTML = '<h2>Panel</h2><p class="hint">No built issue open.</p>'; return; }
   if (isCover()) { is.hidden = true; panelInspector('cover'); return; }
   if (!S.sel) { is.hidden = true; ps.innerHTML = '<h2>Panel</h2><p class="hint">Click a panel or a balloon.</p>'; return; }
   panelInspector(S.sel.pid);
@@ -653,7 +681,7 @@ function panelInspector(pid) {
           <div class="row"><button id="pFrame">Reset framing</button><span class="hint" style="margin:0">or use <b>Frame art</b> (A) and drag</span></div>`;
   }
   const refs = p.refs || [];
-  if (refs.length) h += `<h3 style="margin-top:12px">Source art for this panel</h3><div class="refs">${refs.map(r => `<button class="ref" data-ref="${esc(r)}" title="${esc((S.cast.cast || {})[r] || r)}"><img loading="lazy" src="/cast/${encodeURIComponent(sheetFile(r))}?thumb=1" alt=""><span>${esc(r)}</span></button>`).join('')}</div>
+  if (refs.length) h += `<h3 style="margin-top:12px">Source art for this panel</h3><div class="refs">${refs.map(r => `<button class="ref" data-ref="${esc(r)}" title="${esc((S.cast.cast || {})[r] || r)}">${sheetUrl(r) ? `<img loading="lazy" src="${sheetUrl(r, true)}" alt="">` : '<span class="noimg">no sheet</span>'}<span>${esc(r)}</span></button>`).join('')}</div>
     <p class="hint">These sheets go to the painter with this panel. Open the <b>Bible</b> (B) for every sheet and what it shows.</p>`;
   h += `<h3 style="margin-top:12px">Paint a new take</h3>
     <textarea id="pDir" placeholder="Extra direction for new takes, e.g. close-up on her face, the door behind her">${esc(e.direction || '')}</textarea>
@@ -671,7 +699,7 @@ function panelInspector(pid) {
     b.onclick = ev => { if (ev.target.dataset.big) { lightbox(ifile(ev.target.dataset.big), `${pid} · take ${b.dataset.n}`); return; } snapshot(); pEdit(pid).pick = +b.dataset.n; changed(); panelInspector(pid); refreshThumb(); };
     b.ondblclick = () => lightbox(ifile(takes.find(t => new RegExp(`take-0*${b.dataset.n}\\.png$`).test(t))), `${pid} · take ${b.dataset.n}`);
   });
-  ps.querySelectorAll('.ref').forEach(b => b.onclick = () => lightbox(`/cast/${encodeURIComponent(sheetFile(b.dataset.ref))}`, `${b.dataset.ref}: ${(S.cast.cast || {})[b.dataset.ref] || ''}`));
+  ps.querySelectorAll('.ref').forEach(b => b.onclick = () => openSheet(b.dataset.ref));
   $('#pPrompt').oninput = ev => { pEdit(pid).prompt = ev.target.value; $('#pPromptReset').disabled = false; S.dirty = true; changed(); };
   $('#pPromptReset').onclick = () => { snapshot(); delete pEdit(pid).prompt; changed(); panelInspector(pid); toast('Back to the script prompt (rebuild to see it in the panel info).'); };
   if ($('#pPageTakes')) $('#pPageTakes').onclick = async () => { const ids = page().panels.map(q => q.id); if (await queue('take', ids)) toast(`Queued a new take of all ${ids.length} panels on this page.`, 4200); };
@@ -684,30 +712,135 @@ function panelInspector(pid) {
   $('#pAvoid').oninput = ev => { pEdit(pid).avoid = ev.target.value; S.dirty = true; changed(); };
   $('#pTake1').onclick = () => newTakes(pid, 1); $('#pTake3').onclick = () => newTakes(pid, 3);
 }
-function sheetFile(id) { const s = S.cast.sheets || []; return s.find(f => f.replace(/\.(png|jpg)$/i, '') === id) || id + '.png'; }
+function sheetUrl(id, thumb) { const i = (S.cast.info || {})[id]; return i && i.file ? pfile('sheets/' + i.file) + `?v=${i.stamp}${thumb ? '&thumb=1' : ''}` : null; }
 function lightbox(src, caption) { const lb = $('#lightbox'); lb.querySelector('img').src = src; lb.querySelector('p').textContent = caption || ''; lb.classList.add('on'); }
 $('#lightbox').onclick = () => $('#lightbox').classList.remove('on');
 function closeOverlays() { let was = false; for (const id of ['#lightbox', '#bible']) if ($(id).classList.contains('on')) { $(id).classList.remove('on'); was = true; } return was; }
-let bibleTab = 'cast', bibleMd = null;
+let bibleTab = 'cast', bibleMd = null, sheetSel = null;
+function projName() { const p = S.projects.find(q => q.id === S.project); return p ? p.name : ''; }
+function usedRefs() { return new Set((S.layout ? [S.layout.cover || {}, ...S.layout.pages.flatMap(pg => pg.panels)] : []).flatMap(p => p.refs || [])); }
 async function openBible(tab) {
   bibleTab = tab || bibleTab; $('#bible').classList.add('on');
   document.querySelectorAll('#bible .tabs [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === bibleTab));
   const body = $('#bibleBody');
   if (bibleTab === 'cast') {
-    const used = new Set((S.layout ? [S.layout.cover || {}, ...S.layout.pages.flatMap(pg => pg.panels)] : []).flatMap(p => p.refs || []));
-    const names = (S.cast.sheets || []).map(f => f.replace(/\.(png|jpg)$/i, ''));
-    body.innerHTML = names.length ? `<p class="hint" style="margin-top:0">Every reference sheet in <code>comics\\_cast\\sheets</code>. Green border: used in this issue. Click a picture to see it full size.</p><div class="castgrid">${names.map(n => `<div class="castcard ${used.has(n) ? 'used' : ''}"><img loading="lazy" data-n="${esc(n)}" src="/cast/${encodeURIComponent(sheetFile(n))}?thumb=1" alt=""><div><b>${esc(n)}</b>${esc((S.cast.cast || {})[n] || '')}</div></div>`).join('')}</div>` : '<p class="hint">No reference sheets found in comics\\_cast\\sheets.</p>';
-    body.querySelectorAll('.castcard img').forEach(i => i.onclick = () => lightbox(`/cast/${encodeURIComponent(sheetFile(i.dataset.n))}`, `${i.dataset.n}: ${(S.cast.cast || {})[i.dataset.n] || ''}`));
+    if (sheetSel !== null) return renderSheet(sheetSel);
+    await loadCast();
+    const used = usedRefs(), info = S.cast.info || {}, ids = Object.keys(info);
+    body.innerHTML = `<div class="row" style="margin:0 0 12px;align-items:flex-start"><p class="hint" style="margin:0;flex:1">Reference sheets of <b>${esc(projName())}</b>: who and what recurs, with what it shows. ${S.layout ? 'Green border: used in this issue. ' : ''}Click one to edit its description, paint new versions, redraw it with a change or use your own picture.</p><button id="shNew" class="primary">+ New sheet</button></div>` +
+      (ids.length ? `<div class="castgrid">${ids.map(n => { const i = info[n]; return `<button class="castcard ${used.has(n) ? 'used' : ''}" data-n="${esc(n)}">${i.file ? `<img loading="lazy" src="${sheetUrl(n, true)}" alt="">` : '<span class="noimg">No picture yet</span>'}<div><b>${esc(n)}</b><em>${esc(i.kind)}${i.takes ? ` · ${i.takes} version${i.takes > 1 ? 's' : ''}` : ''}</em>${esc((S.cast.cast || {})[n] || 'No description yet.')}</div></button>`; }).join('')}</div>`
+        : '<p class="hint">No reference sheets yet. Make one with <b>+ New sheet</b>: describe it, then paint it or drop in your own picture.</p>');
+    body.querySelectorAll('.castcard').forEach(c => c.onclick = () => { sheetSel = c.dataset.n; renderSheet(sheetSel); });
+    $('#shNew').onclick = () => { sheetSel = ''; renderSheet(''); };
   } else if (bibleTab === 'bible') {
-    if (bibleMd === null) { try { bibleMd = await (await fetch('/bible.md', { cache: 'no-store' })).text(); } catch (e) { bibleMd = ''; } }
-    body.innerHTML = bibleMd.trim() ? `<div class="md">${md(bibleMd)}</div>` : '<p class="hint">No comic bible yet: put it in comics\\_cast\\comic-bible.md.</p>';
+    if (bibleMd === null) { try { const r = await fetch(`/p/${proj()}/bible.md`, { cache: 'no-store' }); bibleMd = r.ok ? await r.text() : ''; } catch (e) { bibleMd = ''; } }
+    body.innerHTML = bibleMd.trim() ? `<div class="md">${md(bibleMd)}</div>` : `<p class="hint">No series bible yet: write it in Markdown in ${S.project === '_' ? 'comics' : 'comics/' + esc(S.project)}/_cast/comic-bible.md.</p>`;
   } else {
     const L = S.layout || {};
-    body.innerHTML = `<div class="md"><h2>${esc(L.series || '')} #${esc(L.number || '')}: ${esc(L.title || '')}</h2>
+    body.innerHTML = S.layout ? `<div class="md"><h2>${esc(L.series || '')} #${esc(L.number || '')}: ${esc(L.title || '')}</h2>
       <p><b>Painter:</b> ${esc(L.engine || 'moss')} · ${esc(L.takes || 1)} takes per new panel</p>
       <h3>Style (added to every prompt)</h3><p>${esc(L.style || '(none: imported prompts carry their own style words)')}</p>
-      <h3>Never paint</h3><p>${esc(L.negative || '')}</p></div>`;
+      <h3>Never paint</h3><p>${esc(L.negative || '')}</p></div>` : '<p class="hint">Open a built issue to see its style words.</p>';
   }
+}
+function openSheet(id) { sheetSel = id; openBible('cast'); }
+function takeLabel(t) { return t.how === 'uploaded' ? `your picture${t.name ? ': ' + t.name : ''}` : t.how === 'redrawn' ? `redrawn: ${t.change || ''}` : t.how === 'painted' ? 'painted' : ''; }
+async function renderSheet(id) {
+  const body = $('#bibleBody');
+  const d = id ? await getJSON(`/p/${proj()}/sheet/${encodeURIComponent(id)}`, null) : { id: '', desc: '', kind: 'character', takes: [], file: null };
+  if (!d) { sheetSel = null; return openBible('cast'); }
+  const takes = [...d.takes].reverse();
+  body.innerHTML = `<div class="row" style="margin:0 0 14px"><button id="shBack">← All sheets</button><h3 style="margin:0 6px">${id ? esc(id) : 'New sheet'}</h3><span class="grow" style="flex:1"></span><span class="hint" id="shState" style="margin:0"></span></div>
+  <div class="sheetedit">
+    <div>
+      ${d.file ? `<img class="shcur" id="shCur" src="${pfile(d.file)}?v=${d.stamp}" alt="">` : `<div class="noimg shcur" style="cursor:default">${id ? 'No picture yet: paint one or use your own.' : 'Give the sheet an id and a description, then paint it or use your own picture.'}</div>`}
+      <h4>Versions</h4>
+      ${takes.length ? `<div class="shtakes">${takes.map(t => `<div class="shtake ${d.used === t.n && d.file ? 'sel' : ''}"><img loading="lazy" data-f="${esc(t.file)}" data-n="${t.n}" src="${pfile(t.file)}?v=${t.stamp}&thumb=1" alt=""><b>${t.n}</b><div><span title="${esc(takeLabel(t) + (t.made ? ' · ' + t.made : ''))}">${esc(takeLabel(t) || ' ')}</span>${d.used === t.n && d.file ? '<em style="font-style:normal;color:var(--rot)">in use</em>' : `<button data-use="${t.n}">Use this</button>`}</div></div>`).join('')}</div>`
+        : '<p class="hint">No versions yet. New paintings land here; the sheet only changes when you press <b>Use this</b>.</p>'}
+      <div class="jobs" id="shJobs" style="margin-top:12px"></div>
+    </div>
+    <div>
+      <h4>About it</h4>
+      ${id ? '' : '<div class="row"><label>Id</label><input type="text" id="shId" placeholder="e.g. ivy, prop_radio, place_station" spellcheck="false"></div>'}
+      <div class="row"><label>Kind</label><select id="shKind">${KINDS.map(k => `<option ${k === d.kind ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+      <textarea id="shDesc" placeholder="Looks only, the same words every time: age, build, hair, face, clothes, what they always carry. For a place: what it is, materials, light.">${esc(d.desc || '')}</textarea>
+      <div class="row"><button id="shSave">Save description</button></div>
+      <h4>Paint new versions</h4>
+      <input type="text" id="shExtra" placeholder="Extra direction for this painting (optional)">
+      <div class="row"><button id="shPaint1" class="primary">Paint 1</button><button id="shPaint3">Paint 3</button></div>
+      <p class="hint">Paints from the description with the project's style, as a turnaround (characters, creatures, props) or a wide view (places). About a minute each; ComfyUI must be open.</p>
+      <h4>Redraw with a change</h4>
+      <textarea id="shChange" placeholder="e.g. add a scar across his left cheek; make the coat longer; remove the backpack" style="min-height:60px"></textarea>
+      <div class="row"><label>Start from</label><select id="shFrom"><option value="current">the current sheet</option>${d.takes.map(t => `<option value="${t.n}">version ${t.n}</option>`).join('')}</select></div>
+      <div class="row"><button id="shEdit1">Redraw 1</button><button id="shEdit2">Redraw 2</button></div>
+      <p class="hint">Keeps everything else the same (Qwen-Image-Edit-2511). Mirroring the sheet works better than asking for left or right.</p>
+      <h4>Use your own picture</h4>
+      <label class="drop" id="shDrop">Drop an image here or <u>choose a file</u><input type="file" id="shFile" accept="image/png,image/jpeg" hidden></label>
+      <p class="hint">It becomes the sheet right away (it's also kept as a version). Replaced sheets are kept in _cast/sheets-old. If you use face matching, rebuild the ID cards afterwards: <code>python faces.py cards</code>.</p>
+      <p class="hint" id="shErr"></p>
+    </div>
+  </div>`;
+  const P = proj();
+  const err = m => { $('#shErr').textContent = m || ''; };
+  const curId = () => id || ($('#shId').value || '').trim();
+  let descDirty = false;
+  $('#shDesc').oninput = () => { descDirty = true; $('#shState').textContent = 'Description not saved'; };
+  $('#shBack').onclick = () => { sheetSel = null; openBible('cast'); };
+  if ($('#shCur')) $('#shCur').onclick = () => lightbox(pfile(d.file) + `?v=${d.stamp}`, `${id}: ${d.desc || ''}`);
+  body.querySelectorAll('.shtake img').forEach(i => i.onclick = () => lightbox(pfile(i.dataset.f), `${id} · version ${i.dataset.n}`));
+  async function ensure() {          // a new sheet: check its id; save the description if it changed
+    const sid = curId();
+    if (!/^[A-Za-z0-9_-]{1,60}$/.test(sid)) { err('Give it an id: letters, digits, _ or -, no spaces (e.g. ivy, prop_radio, place_station).'); return null; }
+    if (!id && (S.cast.info || {})[sid]) { err(`There is already a sheet called ${sid}.`); return null; }
+    if (!id && !$('#shDesc').value.trim()) { err('Describe it first: the painter works from the description.'); return null; }
+    if (!id || descDirty) {
+      const r = await api(`/p/${P}/cast/${encodeURIComponent(sid)}`, { method: 'PUT', body: JSON.stringify({ desc: $('#shDesc').value, kind: $('#shKind').value }) });
+      if (!r.ok) { err('Could not save. Is the studio window still open?'); return null; }
+      descDirty = false; $('#shState').textContent = 'Saved'; await loadCast();
+    }
+    err(''); return sid;
+  }
+  $('#shSave').onclick = async () => { const sid = await ensure(); if (sid && !id) { sheetSel = sid; renderSheet(sid); } };
+  $('#shKind').onchange = async () => { if (id) { await api(`/p/${P}/cast/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ kind: $('#shKind').value }) }); await loadCast(); } };
+  async function paint(mode, n) {
+    const sid = await ensure(); if (!sid) return;
+    const text = mode === 'edit' ? $('#shChange').value.trim() : $('#shExtra').value.trim();
+    if (mode === 'edit' && !text) { err('Say what to change.'); return; }
+    if (mode === 'edit' && !d.file && $('#shFrom').value === 'current') { err('There is no sheet to redraw yet: paint one, or pick a version to start from.'); return; }
+    const r = await api(`/p/${P}/paint/${encodeURIComponent(sid)}`, { method: 'POST', body: JSON.stringify({ mode, text, takes: n, kind: $('#shKind').value, from: $('#shFrom').value }) });
+    if (!r.ok) { err('Could not queue that. Is the studio window still open?'); return; }
+    const j = await r.json(); S.watching.add(j.queued);
+    toast(`Queued ${n} ${mode === 'edit' ? 'redraw' : 'painting'}${n > 1 ? 's' : ''} of ${sid}. They appear under Versions when ComfyUI finishes.`, 4500);
+    if (!id) { sheetSel = sid; renderSheet(sid); } else showSheetJobs(); poll();
+  }
+  $('#shPaint1').onclick = () => paint('paint', 1); $('#shPaint3').onclick = () => paint('paint', 3);
+  $('#shEdit1').onclick = () => paint('edit', 1); $('#shEdit2').onclick = () => paint('edit', 2);
+  body.querySelectorAll('[data-use]').forEach(b => b.onclick = async () => {
+    const r = await api(`/p/${P}/use/${encodeURIComponent(id)}?take=${b.dataset.use}`, { method: 'POST' });
+    if (!r.ok) { err('Could not change the sheet.'); return; }
+    await loadCast(); toast(`Version ${b.dataset.use} is now the ${id} sheet (the old one is in sheets-old).`, 4000); renderSheet(id); inspector();
+  });
+  async function upload(file) {
+    if (!file) return;
+    if (!/^image\/(png|jpeg)$/.test(file.type)) { err('Use a PNG or JPEG picture.'); return; }
+    const sid = await ensure(); if (!sid) return;
+    $('#shState').textContent = 'Uploading…';
+    const r = await api(`/p/${P}/upload/${encodeURIComponent(sid)}`, { method: 'PUT', body: file, headers: { 'X-File-Name': encodeURIComponent(file.name) } });
+    if (!r.ok) { err('That picture could not be read.'); $('#shState').textContent = ''; return; }
+    await loadCast(); toast(`${file.name} is now the ${sid} sheet.`, 3500); sheetSel = sid; renderSheet(sid); inspector();
+  }
+  $('#shFile').onchange = ev => upload(ev.target.files[0]);
+  const drop = $('#shDrop');
+  drop.ondragover = ev => { ev.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = ev => { ev.preventDefault(); drop.classList.remove('over'); upload(ev.dataTransfer.files[0]); };
+  showSheetJobs();
+}
+function showSheetJobs() {
+  const box = $('#shJobs'); if (!box || !sheetSel) return;
+  const pre = `studio-sheet-${S.project}-${sheetSel}-`;
+  const list = (S.sheetJobs || []).filter(j => j.name.startsWith(pre)).slice(0, 4);
+  box.innerHTML = list.map(j => `<div class="job"><div class="st-${j.state}"><b>${j.state}</b> ${esc(j.name.slice(pre.length))} <span class="hint">${j.when}</span></div>${j.log && j.log.length ? `<pre>${esc(j.log.join('\n'))}</pre>` : ''}</div>`).join('');
 }
 function md(src) {
   const out = []; let list = false, table = null;
@@ -747,19 +880,26 @@ async function newTakes(pid, n) {
 $('#build').onclick = async () => { if (await queue('build')) toast('Rebuilding the pages… the view refreshes when it is done.', 4200); };
 const seen = {};
 async function poll() {
-  if (!S.issue) return;
+  if (!S.project) return;
   clearTimeout(poll.h);
-  let list = [];
-  try { list = await (await api(`/status/${encodeURIComponent(S.issue)}`)).json(); } catch (e) { }
-  S.jobs = list;
-  $('#jobs').innerHTML = list.length ? list.map(j => `<div class="job"><div class="st-${j.state}"><b>${j.state}</b> ${esc(j.name.replace(`studio-${S.issue}-`, ''))} <span class="hint">${j.when}</span></div>${j.log && j.log.length ? `<pre>${esc(j.log.join('\n'))}</pre>` : ''}</div>`).join('') : '<p class="hint">Nothing queued from here yet.</p>';
+  let list = [], sheets = [];
+  if (S.issue) try { list = await (await api(`/status/${encodeURIComponent(S.issue)}`)).json(); } catch (e) { }
+  try { sheets = await (await api(`/p/${proj()}/status`)).json(); } catch (e) { }
+  S.jobs = list; S.sheetJobs = sheets;
+  const all = list.map(j => [j, j.name.replace(`studio-${S.issue}-`, '')]).concat(sheets.map(j => [j, 'sheet ' + j.name.replace(`studio-sheet-${S.project}-`, '')]));
+  $('#jobs').innerHTML = all.length ? all.map(([j, label]) => `<div class="job"><div class="st-${j.state}"><b>${j.state}</b> ${esc(label)} <span class="hint">${j.when}</span></div>${j.log && j.log.length ? `<pre>${esc(j.log.join('\n'))}</pre>` : ''}</div>`).join('') : '<p class="hint">Nothing queued from here yet.</p>';
+  showSheetJobs();
   let busy = false;
-  for (const j of list) {
+  for (const j of list.concat(sheets)) {
     const was = seen[j.name]; seen[j.name] = j.state;
     if (j.state === 'waiting' || j.state === 'running') busy = true;
     if (was && was !== j.state && (j.state === 'done' || j.state === 'failed') || (S.watching.has(j.name) && (j.state === 'done' || j.state === 'failed') && !was)) {
       S.watching.delete(j.name);
       if (j.state === 'failed') toast('A queued job failed; its log is in the Queue list.', 5000);
+      else if (j.name.startsWith('studio-sheet-')) {
+        toast('New sheet versions are ready.'); await loadCast();
+        if ($('#bible').classList.contains('on') && bibleTab === 'cast') { if (sheetSel) renderSheet(sheetSel); else openBible('cast'); }
+      }
       else if (j.name.includes('-build-')) { toast('Pages rebuilt.'); await loadLayout(true); }
       else { toast('New takes are ready.'); await loadTakes(true); }
     }
@@ -769,23 +909,50 @@ async function poll() {
 
 // ---------------------------------------------------------------- loading
 async function getJSON(u, fallback) { try { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) return fallback; return await r.json(); } catch (e) { return fallback; } }
-async function loadCast() { S.cast = await getJSON('/cast.json', {}) || {}; }
-async function loadIssues() {
+async function loadCast() { S.cast = await getJSON(`/p/${proj()}/cast.json`, {}) || {}; }
+async function loadProjects() {
+  S.projects = await getJSON('/projects.json', []);
+  const hash = decodeURIComponent(location.hash.slice(1));
+  let pid = null, want = null;
+  if (hash.startsWith('p:')) pid = hash.slice(2);
+  else if (hash.includes('~')) { pid = hash.split('~')[0]; want = hash; }
+  else if (hash) { pid = '_'; want = hash; }
+  if (!S.projects.some(p => p.id === pid)) pid = (S.projects.find(p => p.issues.some(i => i.built)) || S.projects[0] || {}).id;
+  $('#projSel').innerHTML = S.projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${p.issues.length} issue${p.issues.length === 1 ? '' : 's'})</option>`).join('');
+  if (!pid) { emptyStage('No comics yet. Copy comics/_template to start an issue.'); return; }
+  $('#projSel').value = pid;
+  await openProject(pid, want);
+}
+$('#projSel').onchange = ev => openProject(ev.target.value);
+async function openProject(pid, want) {
+  if (S.dirty) await save();
+  S.project = pid; bibleMd = null; sheetSel = null;
   await loadCast();
-  const list = await getJSON('/issues.json', []);
+  const p = S.projects.find(q => q.id === pid) || { issues: [] };
   const sel = $('#issueSel');
-  sel.innerHTML = list.map(i => `<option value="${esc(i.id)}" ${i.built ? '' : 'disabled'}>${esc(i.id)}${i.built ? '' : ' (not built yet)'}</option>`).join('');
-  const want = decodeURIComponent(location.hash.slice(1)) || (list.find(i => i.built) || {}).id;
-  if (want && list.some(i => i.id === want && i.built)) sel.value = want;
-  if (sel.value) openIssue(sel.value); else document.querySelector('.stage').insertAdjacentHTML('afterbegin', '<p class="empty">No built comic issues yet. Build one with “Make comic.bat” first.</p>');
+  sel.innerHTML = p.issues.length ? p.issues.map(i => `<option value="${esc(i.id)}" ${i.built ? '' : 'disabled'}>${esc(i.name)}${i.built ? '' : ' (not built yet)'}</option>`).join('') : '<option value="">No issues</option>';
+  const pick = (want && p.issues.some(i => i.id === want && i.built)) ? want : (p.issues.find(i => i.built) || {}).id;
+  if (pick) { sel.value = pick; await openIssue(pick); }
+  else {
+    emptyStage(p.issues.length ? 'No built issues in this project yet. Build one with “Make comic.bat” (or comic.py build) first. Its reference sheets are under Bible (B).'
+      : 'This project has no issues yet. Its reference sheets are under Bible (B): describe and paint them before the first issue.');
+    location.hash = 'p:' + pid; poll();
+  }
+}
+function emptyStage(msg) {
+  S.issue = null; S.layout = null; S.sel = null;
+  $('#emptyMsg').textContent = msg; $('#emptyMsg').hidden = false; cv.style.display = 'none';
+  $('#pages').innerHTML = ''; $('#pageSel').innerHTML = ''; $('#warnSec').hidden = true;
+  setSave('No issue open'); inspector();
 }
 $('#issueSel').onchange = ev => openIssue(ev.target.value);
 async function openIssue(id) {
   if (S.dirty) { await save(); }
   S.issue = id; location.hash = encodeURIComponent(id);
+  $('#emptyMsg').hidden = true; cv.style.display = '';
   S.edits = await getJSON(ifile('edits.json'), null) || {};
   for (const k of ['panels', 'items', 'extra']) S.edits[k] = S.edits[k] || {};
-  S.undo = []; S.redo = []; S.sel = null; S.pageIx = S.pageIx || 0; S.takes = {};
+  S.undo = []; S.redo = []; S.sel = null; S.pageIx = 0; S.takes = {};
   await loadLayout(false);
   setSave('All saved');
   poll();
@@ -830,7 +997,7 @@ function goPage(ix) {
 $('#pageSel').onchange = ev => goPage(+ev.target.value);
 $('#prevPg').onclick = () => goPage(S.pageIx - 1); $('#nextPg').onclick = () => goPage(S.pageIx + 1);
 window.addEventListener('beforeunload', ev => { if (S.dirty) { save(); ev.preventDefault(); ev.returnValue = ''; } });
-loadIssues();
+loadProjects();
 </script>
 </body>
 </html>

@@ -1,8 +1,12 @@
 # built output and caches
-comics/*/out/
-comics/*/panels/_thumbs/
-comics/*/panels/_work/
-comics/*/edits.bak.json
+comics/**/out/
+comics/**/panels/_thumbs/
+comics/**/_thumbs/
+comics/**/panels/_work/
+comics/**/_cast/jobs/
+comics/**/_cast/sheets-old/
+comics/**/edits.bak.json
+comics/**/cast.bak.json
 __pycache__/
 *.pyc
 *.part
@@ -11,7 +15,7 @@ queue/*
 !queue/README.txt
 # downloaded models (see setup/)
 comics/_models/*.onnx
-comics/_cast/cards/*.png
+comics/**/_cast/cards/
 # your own issues stay yours unless you add them on purpose: uncomment to keep them out of git
 # comics/*
-# !comics/example-01/
+# !comics/lantern-street/

@@ -1291,6 +1291,11 @@ def main():
     # A Blender job (<name>.blender.json: {"script": ..., ...}) runs Blender headless on it.
     if args.config.endswith(".blender.json"):
         sys.exit(run_blender(args.config))
+    # A sheet list (<project>/_cast/jobs/<name>.sheets.json, from the comic studio) paints or redraws
+    # reference sheets as new takes in <project>/_cast/sheet-takes/.
+    if args.config.endswith(".sheets.json"):
+        import sheets
+        sys.exit(0 if sheets.run_job(args.config, args.url) else 1)
     # A face-fix list (<name>.facefix.json, from faces.py plan) redraws single faces.
     if args.config.endswith(".facefix.json"):
         sys.exit(run_facefix(args.config, args.url))

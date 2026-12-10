@@ -1,0 +1,5 @@
+# A project is one comic series: its issues are the folders next to this file, and its reference
+# sheets, cast.json and series bible live in _cast/. The studio's project menu shows its name.
+name: Lantern Street
+# style:    look words for new reference sheets (default: the newest issue's style)
+# workflow: a ComfyUI API workflow for painting sheets (default: ../moss-comic_api.json)

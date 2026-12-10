@@ -10,7 +10,7 @@ touching the script or losing work.
 
 ![The studio: drag a balloon, re-aim its tail, change its words](docs/images/studio-lettering.jpg)
 
-> The example issue in `comics/example-01` uses simple placeholder art so it works without a GPU.
+> The example series in `comics/lantern-street` uses simple placeholder art so it works without a GPU.
 > Real issues are painted by ComfyUI.
 
 ---
@@ -23,6 +23,7 @@ touching the script or losing work.
 - [Full setup: paint panels with ComfyUI](#full-setup-paint-panels-with-comfyui)
 - [Make your first issue](#make-your-first-issue)
 - [The studio](#the-studio)
+- [Projects and reference sheets](#projects-and-reference-sheets)
 - [Keep faces consistent (optional)](#keep-faces-consistent-optional)
 - [Bring in art from anywhere](#bring-in-art-from-anywhere)
 - [Command line](#command-line)
@@ -48,8 +49,13 @@ touching the script or losing work.
   them, so changing the script or repainting a panel doesn't undo your work.
 - **Repaint from the editor.** Add direction or rewrite a panel's prompt, then paint 1 or 3 new takes,
   or a new take of every panel on a page. They queue to ComfyUI and appear when done.
-- **Series bible at hand.** Character, prop and place sheets with descriptions, your series bible
-  (Markdown) and the issue's style words, one key away (B).
+- **Several series in one place.** Each project (a comic series) has its own issues, reference
+  sheets and bible; switch between them from the studio's project menu.
+- **Make and fix reference sheets in the studio.** Describe a character, creature, prop or place and
+  paint turnaround sheets with ComfyUI, redraw a sheet with a change ("add a scar on his left
+  cheek"), or drop in your own picture. Every version is kept; the sheet changes only when you say.
+- **Series bible at hand.** Every sheet with its description, your series bible (Markdown) and the
+  issue's style words, one key away (B).
 - **Optional face matching.** Scores every take against character sheets and picks the best
   likeness; weak faces can be redrawn automatically.
 - **Imports outside art.** Bring panels from older runs or other tools in as labelled takes.
@@ -84,7 +90,7 @@ You need Python 3.10+ and Git.
 git clone https://github.com/CptNope/Comic-Studio comic-studio
 cd comic-studio
 pip install pillow pyyaml
-python comic.py build comics/example-01/issue.yaml      # letters and lays out the example
+python comic.py build comics/lantern-street/example-01/issue.yaml      # letters and lays out the example
 ```
 
 Then open the studio:
@@ -93,10 +99,10 @@ Then open the studio:
 - **macOS / Linux:** `./edit-comic.sh` (or `python3 comics/studio/serve.py`)
 
 It opens `http://127.0.0.1:8790/` in your browser. Drag a balloon, pick take 2 of panel `p01_2`,
-press **B** for the bible. Edits save by themselves. To see them on the real pages, run the build
+press **B** for the bible and click a sheet to see what you can do with it. Edits save by themselves. To see them on the real pages, run the build
 command again (the studio's **Rebuild pages** button does this through ComfyUI once it's set up).
 
-The finished book is in `comics/example-01/out/`.
+The finished book is in `comics/lantern-street/example-01/out/`.
 
 ![The example issue: cover, two pages, next-issue preview](docs/images/example-overview.jpg)
 
@@ -168,15 +174,19 @@ the panel workflow uses. Then paint the example's missing art for real:
 
 ## Make your first issue
 
-1. Copy `comics/_template` to `comics/my-comic-01` and edit its `issue.yaml`. The
-   [issue file reference](docs/issue-format.md) explains every field; `comics/example-01` is a
-   complete small issue.
-2. Check it: `python comic.py check comics/my-comic-01/issue.yaml` prints every prompt and finds
-   mistakes.
-3. Paint and build: **Windows** `Make comic.bat` (type the folder name, press Enter);
-   **macOS / Linux** `./make-comic.sh my-comic-01`. A fresh 8-page issue is about 30 panels, roughly
+1. Make a folder for your series, e.g. `comics/my-comic/`, with a `project.yaml` (`name: My Comic`)
+   and a `_cast/` folder. Copy `comics/_template` into it as `my-comic-01` and edit its
+   `issue.yaml`. The [issue file reference](docs/issue-format.md) explains every field;
+   `comics/lantern-street/example-01` is a complete small issue. (Issues kept directly in `comics/`
+   work too; they form the "Main" project.)
+2. Open the studio, pick your project and make its reference sheets under **Bible → + New sheet**:
+   describe each recurring character, prop and place, paint 3 versions, use the best.
+3. Check it: `python comic.py check comics/my-comic/my-comic-01/issue.yaml` prints every prompt and
+   finds mistakes.
+4. Paint and build: **Windows** `Make comic.bat` (type `my-comic\my-comic-01`, press Enter);
+   **macOS / Linux** `./make-comic.sh my-comic/my-comic-01`. A fresh 8-page issue is about 30 panels, roughly
    25 minutes at one take each. You can close the window; ComfyUI keeps going.
-4. Open the studio and fix what needs fixing. **Rebuild pages** makes the final book.
+5. Open the studio and fix what needs fixing. **Rebuild pages** makes the final book.
 
 Writing tips that matter:
 
@@ -196,7 +206,8 @@ Writing tips that matter:
 | **Add a balloon** | Add balloon (N), click in a panel, type. |
 | **New takes** | Add direction and things to avoid, or open **Full prompt** and rewrite it, then **Paint 1 new take** or **Paint 3**. **New take of every panel on this page** repaints a page. |
 | **Source art** | The reference sheets used for the panel; click to enlarge. |
-| **Bible (B)** | Every sheet in `comics/_cast/sheets` with its description from `cast.json`, your `comics/_cast/comic-bible.md`, and the issue's style and negative words. |
+| **Projects** | The first menu switches between series; the second between that series' issues. |
+| **Bible (B)** | The project's reference sheets (click one to edit, paint, redraw or replace it), its series bible (`_cast/comic-bible.md`), and the issue's style and negative words. |
 | **Rebuild pages** | Queues a real build with your edits; the view refreshes when it's done. |
 | **Faces (F) / Built page (C)** | Show detected faces; compare the live preview with the last built page. |
 | **Undo / redo** | Ctrl+Z / Ctrl+Y (⌘ on Mac). PgUp / PgDn change page, arrows nudge (Shift: further). |
@@ -206,19 +217,53 @@ it to start over. Full guide: [docs/studio.md](docs/studio.md).
 
 ![The bible: every reference sheet and what it shows](docs/images/studio-bible.jpg)
 
+## Projects and reference sheets
+
+A **project** is one comic series: a folder `comics/<series>/` with a `project.yaml` (or just a
+`_cast/` folder) holding its issues and its `_cast/`. Issues kept directly in `comics/` are the
+"Main" project (name it with `comics/project.yaml`). Each project has its own:
+
+```
+comics/lantern-street/
+  project.yaml           name: Lantern Street   (optional: style, workflow for new sheets)
+  _cast/
+    sheets/<id>.png      the reference sheet in use for each character, creature, prop, place
+    cast.json            {"<id>": "what it shows"}: the words the painter and the studio use
+    comic-bible.md       the series bible, shown in the studio
+    sheet-takes/<id>/    every painted, redrawn or uploaded version (take-NN.png + takes.json)
+    sheets-old/          sheets you replaced, kept just in case
+  example-01/            an issue
+```
+
+In the studio's **Bible → Cast, props & places**, click a sheet (or **+ New sheet**) to:
+
+- **Edit its description and kind** (character, creature, prop, place). The description is what
+  every painting of it starts from, so keep it to looks only.
+- **Paint new versions** (1 or 3) from the description in the project's style: a turnaround for
+  characters, creatures and props, a wide establishing view for places.
+- **Redraw with a change** from the current sheet or any version, keeping everything else
+  (Qwen-Image-Edit-2511; see [docs/how-it-works.md](docs/how-it-works.md#face-matching) for its files).
+- **Use your own picture:** drop a PNG or JPEG; it becomes the sheet at once.
+
+![A reference sheet: its description, new paintings, a redraw with a change, or your own picture](docs/images/studio-sheet.jpg)
+
+New versions never replace the sheet by themselves: press **Use this** on the one you want. From the
+command line: `python sheets.py paint comics/lantern-street ivy --takes 3`,
+`python sheets.py edit comics/lantern-street ivy --text "add a red scarf"`,
+`python sheets.py use comics/lantern-street ivy 2`.
+
 ## Keep faces consistent (optional)
 
 MOSS paints from text, so a character's face can drift between panels. Comic Studio can score every
 take against reference sheets and pick the closest:
 
-1. Put one reference sheet per character in `comics/_cast/sheets/<id>.png` (a turnaround plus a few
-   head close-ups works best) and describe each in `comics/_cast/cast.json`:
-   `{"ivy": "Ivy: a night-bus driver in her forties, short silver hair, ..."}`.
-   List a panel's sheets with `refs: [ivy, kai]`.
+1. Make a reference sheet for each character (above) and list a panel's sheets with
+   `refs: [ivy, kai]`.
 2. Get the face models (once): `python models.py fetch setup/faces.models.json comics setup/faces.download.log`
    and `pip install opencv-python numpy`.
-3. Make ID cards (once): `python faces.py cards comics/_cast/sheets comics/_cast/cards`.
-4. After painting: `python faces.py plan comics/my-comic-01`. It writes `picks.json` (best take per
+3. Make ID cards (again whenever a sheet changes):
+   `python faces.py cards comics/lantern-street/_cast/sheets comics/lantern-street/_cast/cards`.
+4. After painting: `python faces.py plan comics/my-comic/my-comic-01`. It writes `picks.json` (best take per
    panel), `faces-scores.json` (shown in the studio), `faces-report.txt`, and `issue.facefix.json`
    listing faces below 0.30.
 5. Optional: queue `{"cmd": "pipeline", "config": "comics/my-comic-01/issue.facefix.json"}` to redraw
@@ -250,6 +295,9 @@ python comic.py generate comics/my-comic-01/issue.yaml --only p02_1 cover --take
 python comic.py all      comics/my-comic-01/issue.yaml [--url http://127.0.0.1:8188]   # paint, then build
 python faces.py plan     comics/my-comic-01                          # pick takes by likeness
 python import_takes.py   <issue folder> <source> --label "..."       # import outside art
+python sheets.py paint   comics/<series> <sheet id> [--kind place] [--takes 3] [--text "extra"]
+python sheets.py edit    comics/<series> <sheet id> --text "the change" [--from 2]
+python sheets.py use     comics/<series> <sheet id> <version>
 ```
 
 Queue jobs (drop into `queue/` as `<name>.job.json`; ComfyUI must be open):
@@ -270,6 +318,7 @@ comic-studio/
   comic.py               paint + build (the main tool)
   faces.py               face matching (optional)
   import_takes.py        bring outside art in as takes
+  sheets.py              paint, redraw and choose reference sheets
   comfy.py, pipeline.py, models.py, pixel_clean.py
                          ComfyUI client, queue entry point, model downloads (shared engine)
   Edit comic.bat / edit-comic.sh      open the studio
@@ -279,13 +328,14 @@ comic-studio/
   queue/                 job files (made for you)
   comics/
     _template/issue.yaml start a new issue from this
-    example-01/          a small working issue with placeholder art
-    _cast/               sheets/, cast.json, comic-bible.md, cards/ (shared by all issues)
+    lantern-street/      an example series: project.yaml, _cast/, example-01/ (placeholder art)
+    _cast/               reference sheets for issues kept directly in comics/ ("Main")
     _models/             face models (downloaded)
     fonts/               Bangers and Comic Neue (SIL Open Font License)
     moss-comic_api.json  the panel workflow
     studio/              studio.html, serve.ps1, serve.py
-    <your issue>/
+    <your series>/       project.yaml, _cast/, and its issues:
+    <your issue>/        (directly in comics/, or inside a series folder)
       issue.yaml         you write this
       edits.json         the studio writes this
       panels/<id>/take-NN.png    every painting
@@ -298,6 +348,8 @@ comic-studio/
 | --- | --- |
 | Jobs sit in `queue/` as `.job.json` | ComfyUI isn't open, or the add-on isn't loaded: look for `[comic_studio_queue] watching` in ComfyUI's console. Check it watches this folder (`COMIC_STUDIO_DIR`). |
 | The studio lists no issues | An issue shows once it has been built (`python comic.py build ...`). |
+| A series doesn't show in the project menu | It needs a `project.yaml` or a `_cast/` folder, and no `issue.yaml` of its own. |
+| The studio doesn't show a new feature | Close the studio window and start it again: the page and its server go together. |
 | Studio won't start: no free port | Another studio is open; it uses 8790–8799. Close it or pass `--port`. |
 | Windows blocks `serve.ps1` | `Edit comic.bat` runs it with `-ExecutionPolicy Bypass` for that one process. Or use `python comics\studio\serve.py`. |
 | Text painted into the art | Remove names from `art:`, `place` and character descriptions; add the word to `avoid:`. |

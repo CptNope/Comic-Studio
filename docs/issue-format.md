@@ -2,7 +2,9 @@
 
 One file describes a whole issue: its cover, its pages and panels, who and what is in each panel,
 and every caption, balloon and sound effect. `comics/_template/issue.yaml` is a starting point and
-`comics/example-01/issue.yaml` is a complete small issue.
+`comics/lantern-street/example-01/issue.yaml` is a complete small issue. An issue lives in its
+series folder (`comics/<series>/<issue>/`) or directly in `comics/`; see
+[how-it-works.md](how-it-works.md#projects).
 
 Paths in the file (logo, workflow, fonts) are relative to the issue's folder, then to `comics/`.
 
@@ -31,7 +33,7 @@ Paths in the file (logo, workflow, fonts) are relative to the issue's folder, th
 | `smart_balloons` | `false` turns off placing balloons away from faces and busy areas. |
 | `characters` | `NAME: "looks only"`. A panel lists who is in it with `cast: [NAME, ...]`, and their looks go into its prompt. |
 | `places` | `key: "description"`. A panel uses one with `place: key`. |
-| `cast_file`, `sheets_dir` | Reference sheets and their descriptions (default `../_cast/cast.json`, `../_cast/sheets`). Used by the `qwen` engine, face matching and the studio's Bible. |
+| `cast_file`, `sheets_dir` | Reference sheets and their descriptions (default `../_cast/cast.json`, `../_cast/sheets`: the series' own `_cast/`). Used by the `qwen` engine, face matching and the studio's Bible, where you can also paint and replace sheets. |
 
 ## Pages
 

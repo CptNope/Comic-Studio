@@ -20,15 +20,24 @@ welcome: open an issue to talk about anything here.
 - ✅ ComfyUI queue add-on, Windows launchers, macOS/Linux launchers and Python studio server
 - ✅ Example issue that works with no GPU; setup checker
 
+## 0.1.1: Projects and reference sheets ✅
+
+- ✅ **Projects:** several comic series side by side, each with its own issues, sheets and bible;
+  project menu in the studio
+- ✅ **Reference sheets in the studio:** edit descriptions and kinds, paint new versions (turnarounds
+  or place views), redraw with a change, upload your own picture, choose the version in use; old
+  sheets kept
+- ✅ `sheets.py` for the same from the command line
+
 ## 0.2: Easier to start 📋
 
 - 📋 **One-step setup.** `setup/install.py`: finds ComfyUI, copies the add-on, downloads the models,
   runs the checks.
-- 📋 **New issue from the studio.** Make an issue folder from the template and open it.
+- 📋 **New project and new issue from the studio.** Make a series folder or an issue from the
+  template and open it.
+- 📋 **Rebuild face ID cards from the studio** when a character's sheet changes.
 - 📋 **Edit the script in the studio.** Panel art, cast and place fields in a form, written back to
   `issue.yaml` (keeping comments).
-- 📋 **Reference sheet maker.** Paint a turnaround sheet for a character from its description, so
-  face matching and the `qwen` engine have something to work from on day one.
 - 📋 **Generic `NO_FACE`.** Mark sheets as "no face" in `cast.json` instead of a list in `faces.py`.
 - 📋 **CI.** GitHub Actions: build the example issue, smoke-test `serve.py`, lint.
 

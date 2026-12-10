@@ -13,6 +13,9 @@ An issue shows up once it has been built at least once.
 
 ![The studio](images/studio-lettering.jpg)
 
+The two menus at the top pick the **project** (a comic series) and the **issue**. A project with no
+built issue yet still opens: its sheets and bible are under **Bible** (B).
+
 The page list is on the left, the page in the middle, and on the right whatever you selected: a
 balloon, caption or sound effect, then its panel (takes, framing, source art, repainting), then
 the queue and the last build's warnings.
@@ -53,13 +56,33 @@ New takes appear beside the old ones (nothing is lost) as ComfyUI finishes them,
 on an 8 GB GPU. ComfyUI must be open with the queue add-on.
 
 ### Source art
-Each panel lists the reference sheets sent to the painter with it (its `refs`). Click one to see it.
+Each panel lists the reference sheets sent to the painter with it (its `refs`). Click one to open it
+in the sheet editor.
 
 ### Bible (B)
-- **Cast, props & places:** every sheet in `comics/_cast/sheets` with its description from
-  `comics/_cast/cast.json`. Green border: used in this issue.
-- **Comic bible:** your `comics/_cast/comic-bible.md`, rendered (headings, lists, tables).
+- **Cast, props & places:** every reference sheet of the project with its kind, number of versions
+  and description. Green border: used in this issue. Click one to edit it; **+ New sheet** makes one.
+- **Comic bible:** the project's `_cast/comic-bible.md`, rendered (headings, lists, tables).
 - **This issue's style:** the style and negative words every prompt gets.
+
+### Reference sheets
+Click a sheet in the Bible (or a panel's source art) to open it:
+
+- **About it:** the kind (character, creature, prop, place) and the description. The description is
+  what every painting starts from and what the painter is told about the sheet, so keep it to looks.
+  **Save description** writes it to `_cast/cast.json` (the old file is kept as `cast.bak.json`).
+- **Paint new versions:** 1 or 3 from the description in the project's style, with optional extra
+  direction. Characters, creatures and props come out as turnaround sheets; places as a wide view.
+- **Redraw with a change:** say what to change and pick where to start (the current sheet or any
+  version); everything else is kept. Mirroring a sheet works better than asking for left or right.
+- **Use your own picture:** drop a PNG or JPEG on the box (or choose a file). It becomes the sheet
+  right away and is also kept as a version.
+- **Versions:** every painting, redraw and upload, newest first, with how it was made. **Use this**
+  makes one the sheet; the replaced sheet goes to `_cast/sheets-old/`.
+
+Paintings and redraws go through the ComfyUI queue like new takes (about a minute each) and show up
+under Versions when they're done. If you use face matching, rebuild the ID cards after changing a
+character's sheet.
 
 ### Rebuild pages
 Queues a real build with your edits. The view refreshes when it's done. The live view is a close
@@ -74,7 +97,7 @@ preview; the rebuilt page is the real thing (same layout, same fonts).
 | Key | Does |
 | --- | --- |
 | V / A / N | Select / Frame art / Add balloon |
-| B | Bible |
+| B | Bible (reference sheets, series bible, issue style) |
 | F / C | Faces / Built page |
 | PgUp / PgDn | Previous / next page |
 | + / − / 0 | Zoom in / out / fit |

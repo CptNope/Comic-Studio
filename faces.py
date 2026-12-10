@@ -170,6 +170,10 @@ def main():
     a = sys.argv[1:]
     thr = float(a[a.index('--threshold') + 1]) if '--threshold' in a else 0.30
     cards_dir = os.path.join(HERE, 'comics', '_cast', 'cards')
+    if len(a) > 1 and a[0] != 'cards':      # a series folder's own cards: <project>/_cast/cards
+        own = os.path.join(os.path.dirname(os.path.abspath(a[1].rstrip('/\\'))), '_cast', 'cards')
+        if os.path.isdir(own):
+            cards_dir = own
     if a[0] == 'cards':
         cards(a[1], a[2])
     elif a[0] == 'score':

@@ -1,19 +1,19 @@
 #!/bin/sh
 # Makes a comic issue with ComfyUI (macOS / Linux): paints the panels that have no art, then builds.
 # ComfyUI must be open with the comic_studio_queue add-on installed.
-#   ./make-comic.sh example-01                 paint missing panels and build the book
-#   ./make-comic.sh example-01 p01_2 cover     paint one NEW take of these panels
-#   ./make-comic.sh example-01 build           build only (no painting)
+#   ./make-comic.sh lantern-street/example-01  paint missing panels and build the book
+#   ./make-comic.sh my-comic-01 p01_2 cover    paint one NEW take of these panels
+#   ./make-comic.sh my-comic-01 build          build only (no painting)
 cd "$(dirname "$0")" || exit 1
 ISSUE="$1"
 if [ -z "$ISSUE" ]; then
-  echo "Comic issues:"; for d in comics/*/issue.yaml; do n=$(dirname "$d"); echo "   ${n#comics/}"; done
+  echo "Comic issues:"; for d in comics/*/issue.yaml comics/*/*/issue.yaml; do [ -f "$d" ] || continue; n=$(dirname "$d"); echo "   ${n#comics/}"; done
   printf "Which issue? "; read -r ISSUE
 fi
-ISSUE=$(basename "$ISSUE")
+ISSUE=${ISSUE#comics/}; ISSUE=${ISSUE%/issue.yaml}; ISSUE=${ISSUE%/}
 [ -f "comics/$ISSUE/issue.yaml" ] || { echo "Can't find comics/$ISSUE/issue.yaml"; exit 1; }
 shift 2>/dev/null
-JOB="comic-$ISSUE"
+JOB="comic-$(echo "$ISSUE" | tr '/' '~')"
 mkdir -p queue
 rm -f "queue/$JOB.done" "queue/$JOB.failed" "queue/$JOB.result.json" "queue/$JOB.log"
 python3 - "$ISSUE" "$JOB" "$@" <<'PY'
