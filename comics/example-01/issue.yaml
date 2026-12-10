@@ -45,7 +45,7 @@ pages:
         refs: [ivy]
         place: bus
         say:
-          - "IVY: Last run. Nobody ever takes the last run."
+          - "IVY: Last run of the night."
       - art: "medium shot: Kai skids to a stop on a skateboard at the bus stop, out of breath"
         cast: [KAI]
         refs: [kai]
@@ -65,7 +65,7 @@ pages:
         refs: [ivy]
         place: bus
         say:
-          - "IVY: Kid, this bus only goes one place."
+          - "IVY: This bus goes one place, kid."
       - art: "wide shot: the bus pulls away from the stop, the lanterns behind it going dark one by one"
         place: street
         caption: "And then the street forgot it was ever there."
