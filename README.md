@@ -20,7 +20,7 @@ touching the script or losing work.
 - [What it does](#what-it-does)
 - [How it fits together](#how-it-fits-together)
 - [Try it in two minutes (no GPU)](#try-it-in-two-minutes-no-gpu)
-- [Full setup: paint panels with ComfyUI](#full-setup-paint-panels-with-comfyui)
+- [Full setup: paint panels with ComfyUI](#full-setup-paint-panels-with-comfyui) · [every download link](docs/install.md)
 - [Make your first issue](#make-your-first-issue)
 - [The studio](#the-studio)
 - [Projects and reference sheets](#projects-and-reference-sheets)
@@ -29,6 +29,7 @@ touching the script or losing work.
 - [Command line](#command-line)
 - [Folder layout](#folder-layout)
 - [Troubleshooting](#troubleshooting)
+- [Claude skill](#claude-skill)
 - [Roadmap](ROADMAP.md) · [Issue file reference](docs/issue-format.md) · [Studio guide](docs/studio.md) · [How it works](docs/how-it-works.md)
 
 ---
@@ -107,6 +108,18 @@ The finished book is in `comics/lantern-street/example-01/out/`.
 ![The example issue: cover, two pages, next-issue preview](docs/images/example-overview.jpg)
 
 ## Full setup: paint panels with ComfyUI
+
+**The quick way:** run the installer. It installs the Python packages, finds ComfyUI, copies the
+queue add-on, checks that the add-on will find this folder, offers each model download (with its
+size) and runs the checks. It asks before every step.
+
+| Windows | macOS / Linux |
+| --- | --- |
+| double-click `Install.bat` | `./install.sh` |
+
+(Or `python setup/install.py --help`.) **[docs/install.md](docs/install.md)** has every program and
+model with a direct download link, where each file goes, and what to copy when you move to another
+computer. The steps below are the same thing by hand.
 
 ### 1. Requirements
 
@@ -322,10 +335,12 @@ comic-studio/
   sheets.py              paint, redraw and choose reference sheets
   comfy.py, pipeline.py, models.py, pixel_clean.py
                          ComfyUI client, queue entry point, model downloads (shared engine)
+  Install.bat / install.sh           set this computer up (setup/install.py)
   Edit comic.bat / edit-comic.sh      open the studio
   Make comic.bat / make-comic.sh      paint and build an issue through the queue
   comfyui-node/comic_studio_queue/   the ComfyUI add-on
-  setup/                 model download lists
+  setup/                 installer, checker, model download lists (moss, qwen, faces)
+  skill/                 the Claude skill (comfyui-comics) and its packaged .skill file
   queue/                 job files (made for you)
   comics/
     _template/issue.yaml start a new issue from this
@@ -357,6 +372,13 @@ comic-studio/
 | "lettering covers 70% of the panel" | Cut words, split the balloon, or give the panel a bigger box. |
 | Same person twice in one panel | Add "a second copy of <name>" to the panel's avoid in the studio and paint a new take; face matching also penalises duplicates. |
 | A model is missing | `python setup/check.py` says which one; compare with the table in setup step 4. |
+
+## Claude skill
+
+`skill/` holds **comfyui-comics**, a skill that teaches Claude how Comic Studio works, so you can ask
+it to set up a computer, start a series, write and paint an issue, or fix pages. Add the
+`skill/comfyui-comics` folder to Claude Code's skills, or `skill/comfyui-comics.skill` to the Claude
+app: see [skill/README.md](skill/README.md).
 
 ## Credits
 

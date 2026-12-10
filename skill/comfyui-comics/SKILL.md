@@ -1,0 +1,128 @@
+---
+name: comfyui-comics
+description: Make comic book issues with the user's local ComfyUI and fix them in the Comic Studio browser editor. Use for writing or painting comic issues, panels, covers, lettering and balloons, picking takes, repainting panels, face consistency, importing old panel art, or setting up or changing Comic Studio.
+---
+
+# ComfyUI comics (Comic Studio)
+
+One `issue.yaml` per issue (story, cast, places, pages, captions, balloons) becomes a finished
+1990s-style comic: panels painted locally by ComfyUI (every take kept), lettered pages, newsstand
+cover, back cover, print and reader PDFs. The **studio** (a local web page) lets the user pick takes,
+reframe art, drag balloons, re-aim tails, change words and queue new paintings; its edits live in
+`edits.json` and survive every rebuild.
+
+Everything needed is the Comic Studio repository, github.com/CptNope/Comic-Studio. The packaged
+`comfyui-comics.skill` also carries a copy of it in `kit/` and its docs in `references/`; when this
+skill is installed from the repo's `skill/` folder instead, use a checkout of the repo (clone it if the
+computer doesn't have one) and its `docs/`. Read `README.md` for setup and commands, `install.md` for
+every download link and the installer (`setup/install.py`, `Install.bat`, `install.sh`),
+`issue-format.md` for every issue field, `studio.md` for the editor, `how-it-works.md` for file
+formats, take rules, queue jobs and server endpoints, and `ROADMAP.md` for planned work.
+
+**Setting up a new computer:** run `python setup/install.py` from the repo (it asks before each step:
+Python packages, finding ComfyUI, copying the queue add-on, the `COMIC_STUDIO_DIR` check, model
+downloads with sizes), then `python setup/check.py` with ComfyUI open. Model downloads are large
+(13 GB needed, 31 GB optional): get the user's go-ahead first.
+
+## Projects and reference sheets
+
+A **project** is a comic series: `comics/<series>/` with a `project.yaml` (`name:`, optional
+`style`/`workflow` for new sheets) or a `_cast/` folder, holding its issues and its own `_cast/`
+(`sheets/<id>.png`, `cast.json` descriptions, `comic-bible.md`, `sheet-takes/<id>/take-NN.png` with
+`takes.json`, `sheets-old/`). Issues kept directly in `comics/` are the "Main" project (named by
+`comics/project.yaml`). The studio has a project menu and a + Project button (name, look, optional issue 1 from the template); issues of a series folder are addressed as
+`<project>~<issue>`. In the studio's Bible the user edits a sheet's description and kind, paints new
+versions, redraws with a change, uploads a picture, and picks the version in use. From the command
+line: `sheets.py paint|edit|use <project dir> <id>`; the studio queues
+`{"cmd": "pipeline", "config": "<project>/_cast/jobs/<name>.sheets.json"}`. New versions never
+replace a sheet until chosen; after a character's sheet changes, rebuild face cards
+(`faces.py cards <project>/_cast/sheets <project>/_cast/cards`).
+
+## Where it lives
+
+The **comic root** is a folder holding `comic.py`, `comics/` and `queue/`. Either:
+
+- **Standalone:** `comic-studio/` next to ComfyUI's `output` folder (Comfy Desktop:
+  `Documents\ComfyUI\comic-studio`), a clone of the repo or a copy of `kit/`. Its jobs are run by the
+  `comic_studio_queue` add-on (`comfyui-node/comic_studio_queue`), or set `COMIC_STUDIO_DIR`.
+- **With the sprite tools:** if the comfyui-sprites setup exists (`sprite-tools/` with the
+  `sprite_queue` add-on), comics can live in `sprite-tools/` instead; that add-on runs the same jobs.
+  Don't point two add-ons at one queue folder.
+
+Look for an existing root before installing anything. When copying Comic Studio files into a root that
+already has them, diff first and never replace a newer file with an older one (the engine files
+`comfy.py`, `pipeline.py`, `models.py`, `pixel_clean.py` are shared with comfyui-sprites).
+Installing the add-on writes code that runs at every ComfyUI start: do it only when the user asks,
+let them see the file, and ask before restarting ComfyUI. Model downloads (about 13 GB for
+MOSS-Image, listed in `setup/moss.models.json`) need the user's go-ahead.
+
+Scripts that paint must run on the computer with ComfyUI (Claude Code there, or the desktop app's
+device shell), or go through the queue: write `queue/<name>.job.json`, then wait for `.done` /
+`.failed` and read `<name>.log` and `<name>.result.json`. Building (`comic.py build`), `check`,
+`faces.py` and `import_takes.py` need only Python with Pillow and PyYAML (OpenCV 4.8+ and NumPy for
+faces), so they also run in a cloud sandbox on staged files. `python setup/check.py` reports what is
+missing.
+
+## Jobs
+
+```json
+{"cmd": "pipeline", "config": "comics/<issue>/issue.yaml"}                                   paint missing panels, then build with PDFs
+{"cmd": "pipeline", "config": "comics/<issue>/issue.yaml", "skip_finalize": true}            paint only
+{"cmd": "pipeline", "config": "comics/<issue>/issue.yaml", "only": ["p02_1", "p02_1"], "skip_finalize": true}   two new takes
+{"cmd": "pipeline", "config": "comics/<issue>/issue.yaml", "only": ["build"]}                build only
+{"cmd": "pipeline", "config": "comics/<issue>/issue.facefix.json"}                          redraw weak faces
+```
+
+Jobs run one at a time in file-name order, so name a series of jobs so they sort (A-..., B-...).
+For long runs, keep Claude's token use low: queue everything, then schedule check-ins instead of
+polling.
+
+## Workflow that works (tested on WALLROT #2)
+
+Let MOSS-Image draw and **choose**; don't make Qwen redraw whole panels. Qwen-Image-Edit at low
+strength changes nothing, at high strength it pastes the reference sheet in; drawing panels from
+sheets gave duplicate people and copied backgrounds, and Qwen can't put a scar on a chosen side
+(mirror the sheet instead).
+
+1. **Sheets:** one reference sheet per recurring character, prop, creature and place in the
+   project's `_cast/sheets/<id>.png`, described in its `_cast/cast.json` (paint them from the
+   studio's Bible or with `sheets.py`); panels list theirs in `refs:`. Check every sheet with the user
+   before a run. Put the series bible in the project's `_cast/comic-bible.md`.
+2. **Script:** start from `comics/_template/issue.yaml` (`comics/lantern-street/example-01` is a complete small
+   issue; put it in the series folder). Run `comic.py check` and read the prompts. Keep readable names (places, signs, titles)
+   out of `art`, `places` and `characters`: the model paints them as text. Keep lettering short.
+3. **Paint:** `engine: moss`, `takes: 3`, `headroom: true`, queued with `skip_finalize`. About 1–2
+   min a take on an 8 GB RTX 3070 Ti, so a 31-panel issue is roughly 1.5–2.5 h.
+4. **Pick by likeness:** once, get the face models (`python models.py fetch setup/faces.models.json
+   comics setup/faces.download.log`) and run `python faces.py cards comics/_cast/sheets
+   comics/_cast/cards`. Then `python faces.py plan comics/<issue>` writes `picks.json`,
+   `faces-scores.json` (shown in the studio), `faces-report.txt` and `issue.facefix.json` for faces
+   below 0.30. The face fix is optional and small.
+5. **Build** with `--quick` (no PDFs) so the issue opens in the studio; `out/report.txt` lists
+   panels whose lettering covers too much.
+6. **Hand fixes in the studio:** `Edit comic.bat` (Windows, `serve.ps1`, nothing to install) or
+   `./edit-comic.sh` / `python comics/studio/serve.py` (any OS), at http://127.0.0.1:8790/ (to
+   8799). The user picks takes, reframes, moves and rewords lettering, adds direction or rewrites the
+   full prompt and paints 1 or 3 new takes or a whole page, then **Rebuild pages**. A restart of the
+   server is needed after updating `serve.ps1` or `serve.py`. The face picker judges likeness, not
+   storytelling, so the user should review every page.
+
+## Bringing in other art
+
+`python import_takes.py comics/<issue> <source issue folder or image folder> --label "old canon"`
+(`--pattern "i01_{id}.png"` for a flat folder) copies images in as takes from 11 up, labelled in
+`takes-source.json` and in the studio (✓ marks the take the source issue used). Imports are never
+overwritten by new paintings and don't count toward `takes:`; painted takes stay the default unless
+picked. Matching is by panel id, so check that the source's script has the same scenes first.
+
+## Changing Comic Studio
+
+- `comic.py` applies `edits.json` on every build and writes `out/layout.json`; the studio's
+  canvas preview mirrors comic.py's lettering, so a drawing change in one needs the same change in
+  the other (compare with Built page, C). An unedited build must stay pixel-identical to before.
+- `serve.ps1` and `serve.py` must keep the same endpoints (see how-it-works.md). `serve.ps1` must
+  stay ASCII and use `ConvertTo-Json -InputObject`.
+- Test off Windows: `python comic.py build comics/lantern-street/example-01/issue.yaml --quick`, then
+  `python comics/studio/serve.py --no-browser --token test` and drive it with Playwright; check
+  that saves write `edits.json` and queue buttons write job files.
+- Don't push to the user's repos without their approval.
