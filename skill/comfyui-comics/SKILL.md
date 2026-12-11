@@ -98,7 +98,9 @@ sheets gave duplicate people and copied backgrounds, and Qwen can't put a scar o
    `place` with no `refs:` (or map names with `sheet_ids:`). Set each sheet's kind (character,
    creature, prop, place): only characters get face cards. Draw a character's later looks and their
    relatives **from** an approved sheet (`sheets.py edit <project> arin_19 --from-sheet arin_12`, or
-   the studio's "Start from another sheet"), so the face carries over. Check every sheet with the
+   the studio's "Start from another sheet"), so the face carries over; check every view, because
+   Qwen often leaves the first figure as the source person and ages only a little (paint a relative
+   from words instead, and keep drawing-from for small changes to one person). Check every sheet with the
    user before a run; a derived sheet can only be queued once its source sheet is chosen. Put the
    series bible in the project's `_cast/comic-bible.md`.
 3. **Script:** start from `comics/_template/issue.yaml` (`comics/lantern-street/example-01` is a complete small
