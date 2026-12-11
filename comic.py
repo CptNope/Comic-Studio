@@ -1546,19 +1546,36 @@ THING_WORDS = re.compile(r"\b(creature|beast|dragon|wyrm|cat|kitten|dog|horse|bi
                          r"marker|lockpicks|pole|sword|darkness|shadow|night|sky|weather|smoke)\b", re.I)
 
 
+CREATURE_WORDS = re.compile(r"\b(creature|beast|monster|dragon|wyrm|cat|kitten|dog|horse|bird|moth|bat|slime|wisp|"
+                            r"mushroom|ghost|spirit)\b", re.I)
+
+
+def sheet_kind_of(iss, who):
+    sid = sheet_id_for(iss, who)
+    sd = iss.path(iss.d.get('sheets_dir', '../_cast/sheets')) if sid else None
+    if not sd:
+        return None
+    try:
+        return json.load(open(os.path.join(os.path.dirname(sd), 'sheet-takes', sid, 'takes.json'),
+                              encoding='utf-8')).get('kind')
+    except (OSError, ValueError):
+        return None
+
+
+def is_creature(iss, who):
+    """A cast entry with a face or hands of its own that isn't a person (a creature)."""
+    kind = sheet_kind_of(iss, who)
+    if kind:
+        return kind == 'creature'
+    return bool(CREATURE_WORDS.search(str(iss.characters.get(str(who).upper(), '') or '')))
+
+
 def is_person(iss, who):
     """A cast entry that is a person: its sheet was made as a character, or (no record) its
     description reads like one. Creatures, props, places and the weather are not."""
-    sid = sheet_id_for(iss, who)
-    if sid:
-        sd = iss.path(iss.d.get('sheets_dir', '../_cast/sheets'))
-        rec = os.path.join(os.path.dirname(sd), 'sheet-takes', sid, 'takes.json') if sd else ''
-        try:
-            kind = json.load(open(rec, encoding='utf-8')).get('kind')
-            if kind:
-                return kind == 'character'
-        except (OSError, ValueError):
-            pass
+    kind = sheet_kind_of(iss, who)
+    if kind:
+        return kind == 'character'
     desc = str(iss.characters.get(str(who).upper(), '') or '')
     if PERSON_WORDS.search(desc):
         return True
@@ -1575,7 +1592,8 @@ def art_warnings(iss, p):
     if m:
         out.append(f"{p['id']}: the art says {m.group(0)!r}; the model may draw a comic page with several "
                    f"panels. Describe the picture instead (e.g. 'a huge close-up portrait of ...')")
-    if p is not iss.cover and BODY_WORDS.search(art) and not CROWD_WORDS.search(art) and not any(is_person(iss, w) for w in as_list(p.get('cast'))):
+    if p is not iss.cover and BODY_WORDS.search(art) and not CROWD_WORDS.search(art) and \
+            not any(is_person(iss, w) or is_creature(iss, w) for w in as_list(p.get('cast'))):
         out.append(f"{p['id']}: the art is about someone ({BODY_WORDS.search(art).group(0)!r}) but the cast names "
                    f"no one, so the model will paint a stranger. Add who it is to cast")
     return out
