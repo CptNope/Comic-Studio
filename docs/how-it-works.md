@@ -34,11 +34,11 @@ their plain name.
 `workflow` (otherwise the newest issue's `style` and `workflow` are used).
 
 It is also the **series canon**: every issue of the project starts from its `style`, `negative`,
-`negative_extra`, `characters`, `places`, `sheet_ids`, `names`, `engine`, `takes`, `headroom`,
+`negative_extra`, `characters`, `places`, `sheet_ids`, `cast_avoid`, `names`, `engine`, `takes`, `headroom`,
 `workflow`, `seed`, `smart_balloons` and `text_size`, so issue 7 is painted from exactly the same
 descriptions as issue 1 without copying them between issue files. An issue's own value wins; for
 `characters`, `places` and `sheet_ids` an issue adds or replaces single entries, and `comic.py check`
-lists every entry an issue replaces. `names` from both are joined. A relative `workflow` in
+lists every entry an issue replaces (the same goes for `cast_avoid`). `names` from both are joined. A relative `workflow` in
 `project.yaml` is relative to the project folder. Issues in a series folder
 find shared files (`moss-comic_api.json`, `fonts/`) in `comics/` when they aren't in the series
 folder, and their default `cast_file` / `sheets_dir` (`../_cast/...`) point at the series' own

@@ -87,7 +87,7 @@ def load_issue(path):
 # `places` and `sheet_ids` it adds or replaces single entries (and `check` points out replacements).
 SERIES_KEYS = ('style', 'negative', 'negative_extra', 'engine', 'takes', 'headroom', 'workflow', 'seed',
                'smart_balloons', 'text_size')
-SERIES_MAPS = ('characters', 'places', 'sheet_ids')
+SERIES_MAPS = ('characters', 'places', 'sheet_ids', 'cast_avoid')
 
 
 def series_file(issue_dir):
@@ -122,7 +122,7 @@ def apply_series(data):
         if not isinstance(base, dict) or not base:
             continue
         used.append(k)
-        up = (lambda x: str(x).upper()) if k == 'characters' else (lambda x: str(x))
+        up = (lambda x: str(x).upper()) if k in ('characters', 'cast_avoid') else (lambda x: str(x))
         merged = {up(n): v for n, v in base.items()}
         for n, v in (data.get(k) or {}).items():
             n2 = up(n)
@@ -274,6 +274,8 @@ class Issue:
         if p is not self.cover and (p.get('caption') or p.get('say')):
             parts.append(LETTERING_HINT)
         style = str(self.d.get('style', '')).strip()
+        if str(self.d.get('style_extra', '')).strip():
+            style = (style.rstrip(' ,.') + ', ' if style else '') + str(self.d['style_extra']).strip()
         return self.direct(p, '. '.join(parts) + ('. ' + style if style else ''))
 
     def direct(self, p, t):
@@ -286,9 +288,29 @@ class Issue:
 
     def negative(self, p):
         base = p.get('negative') or self.d.get('negative', '')
+        own = self.cast_avoid(p)
         extra = [str(self.d.get('negative_extra', '')).strip(), str(p.get('avoid', '')).strip(),
-                 str(self.pedit(p['id']).get('avoid') or '').strip()]
+                 str(self.pedit(p['id']).get('avoid') or '').strip()] + [x for x in own if x]
         return ', '.join(x for x in [str(base).strip()] + extra if x)
+
+    def cast_avoid(self, p):
+        """The `cast_avoid` words of everyone in the panel, minus any word another cast member's
+        description or the panel's own art and mood need (Ozymar's "silver" stays out of a panel with
+        Orun's silver crown in it)."""
+        avoid = self.d.get('cast_avoid') or {}
+        cast = [str(w).upper() for w in as_list(p.get('cast'))]
+        out = []
+        for w in cast:
+            terms = [t.strip() for t in str(avoid.get(w, '')).split(',') if t.strip()]
+            if not terms:
+                continue
+            need = ' '.join([str(p.get('art', '')), str(p.get('mood', ''))] +
+                            [str(self.characters.get(o, '')) for o in cast if o != w]).lower()
+            keep = [t for t in terms if len(cast) == 1 and t.lower() not in str(p.get('art', '')).lower()
+                    or len(cast) > 1 and not any(x in need for x in re.findall(r'[a-z]{4,}', t.lower()))]
+            if keep:
+                out.append(', '.join(keep))
+        return out
 
     def size(self, p):
         return SHAPES[self.shape(p)][0]
@@ -1493,7 +1515,7 @@ def consistency_warnings(iss):
         if has_sheets:
             for who in as_list(p.get('cast')):
                 sid = sheet_id_for(iss, who)
-                if sid not in seen and not sheet_path(iss, sid):
+                if sid and sid not in seen and not sheet_path(iss, sid):
                     no_sheet.append(f"{who} ({sid})")
                 seen.add(sid)
         if pats:
@@ -1557,11 +1579,11 @@ def auto_refs(iss, p):
     out = []
     for who in as_list(p.get('cast')):
         sid = sheet_id_for(iss, who)
-        if sid not in out and sheet_path(iss, sid):
+        if sid and sid not in out and sheet_path(iss, sid):
             out.append(sid)
     if p.get('place'):
         sid = sheet_id_for(iss, p['place'], place=True)
-        if sheet_path(iss, sid):
+        if sid and sheet_path(iss, sid):
             out.append(sid)
     return out
 

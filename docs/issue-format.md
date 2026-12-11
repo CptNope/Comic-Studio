@@ -24,7 +24,9 @@ Paths in the file (logo, workflow, fonts) are relative to the issue's folder, th
 | Field | What it does |
 | --- | --- |
 | `style` | Added to every prompt: the look of the book. Copy it between issues so they match. |
+| `style_extra` | Words added after `style` for this issue only (an era, a season), so an issue can add to the series look without replacing it. |
 | `negative` | Things the model must never paint (text, panel borders, extra fingers...). `negative_extra` adds more. |
+| `cast_avoid` | `NAME: "words"`: what must never be painted on that character (Arin: helmet, beard). Added to the negative of every panel they're in, except any word another character in the panel (or the panel's art) needs, so one brother's "no silver" doesn't take the other's silver crown away. |
 | `workflow` | The ComfyUI API-format workflow (default `../moss-comic_api.json`). |
 | `engine` | `moss` (default, text to image) or `qwen` (Qwen-Image-Edit-2511 with reference sheets attached; heavier, better likeness). |
 | `takes` | Takes to paint for each new panel (default 1). Three gives you a choice. |
@@ -34,13 +36,13 @@ Paths in the file (logo, workflow, fonts) are relative to the issue's folder, th
 | `characters` | `NAME: "looks only"`. A panel lists who is in it with `cast: [NAME, ...]`, and their looks go into its prompt. |
 | `places` | `key: "description"`. A panel uses one with `place: key`. |
 | `cast_file`, `sheets_dir` | Reference sheets and their descriptions (default `../_cast/cast.json`, `../_cast/sheets`: the series' own `_cast/`). Used by the `qwen` engine, face matching and the studio's Bible, where you can also paint and replace sheets. |
-| `sheet_ids` | `NAME: sheet id` (and `place key: sheet id`) when a sheet's id isn't the name in lower case. See [Sheets for a panel](#sheets-for-a-panel). |
+| `sheet_ids` | `NAME: sheet id` (and `place key: sheet id`) when a sheet's id isn't the name in lower case; `""` for something that has no sheet (a crowd, the weather). See [Sheets for a panel](#sheets-for-a-panel). |
 | `names` | Names the model must never see: people, places, the title. `comic.py check` warns when one turns up in a prompt (they get painted as text). |
 
 ### Series canon
 
-Everything above under Painting can live once in the series' `project.yaml` instead of in every
-issue: each issue starts from it (see [how-it-works.md](how-it-works.md#projects)). Put the look
+Everything above under Painting (except `style_extra`) can live once in the series' `project.yaml`
+instead of in every issue: each issue starts from it (see [how-it-works.md](how-it-works.md#projects)). Put the look
 (`style`, `negative`), every description (`characters`, `places`) and `names` there, and an issue
 only lists what is new to it. An issue can still replace a description; `comic.py check` lists each
 one, so a replacement is always on purpose. This is what keeps issue 7 looking like issue 1.

@@ -86,8 +86,9 @@ sheets gave duplicate people and copied backgrounds, and Qwen can't put a scar o
 (mirror the sheet instead).
 
 1. **Series canon:** put the look and every description in the project's `project.yaml`
-   (`style`, `negative`, `characters`, `places`, `names`, and `engine`/`takes`/`headroom`): every
-   issue starts from it, so issues never drift apart through copied text. Give each look of a
+   (`style`, `negative`, `characters`, `places`, `names`, `cast_avoid` for each character's never
+   list, and `engine`/`takes`/`headroom`): every issue starts from it, so issues never drift apart
+   through copied text. An issue adds era words with `style_extra` instead of replacing `style`. Give each look of a
    character its own name (`ARIN@12`, `ARIN@19`) instead of editing a description between issues.
    `names:` lists every proper name (people, places, the title) so `check` can catch them in prompts.
 2. **Sheets:** one reference sheet per recurring character look, prop, creature and place in the
