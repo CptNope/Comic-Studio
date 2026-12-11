@@ -294,20 +294,22 @@ class Issue:
         return ', '.join(x for x in [str(base).strip()] + extra if x)
 
     def cast_avoid(self, p):
-        """The `cast_avoid` words of everyone in the panel, minus any word another cast member's
-        description or the panel's own art and mood need (Ozymar's "silver" stays out of a panel with
-        Orun's silver crown in it)."""
+        """The `cast_avoid` words of everyone in the panel, minus any word the panel itself needs: its
+        art, mood, notes, place or style, or another cast member's description (Ozymar's "silver" stays
+        out of a panel with Orun's silver crown in it)."""
         avoid = self.d.get('cast_avoid') or {}
         cast = [str(w).upper() for w in as_list(p.get('cast'))]
+        place = self.places.get(p.get('place'), p.get('place')) if p.get('place') else ''
+        scene = [str(p.get(k, '')) for k in ('art', 'mood', 'notes')] + [str(place or ''),
+                 str(self.d.get('style', '')), str(self.d.get('style_extra', ''))]
         out = []
         for w in cast:
             terms = [t.strip() for t in str(avoid.get(w, '')).split(',') if t.strip()]
             if not terms:
                 continue
-            need = ' '.join([str(p.get('art', '')), str(p.get('mood', ''))] +
-                            [str(self.characters.get(o, '')) for o in cast if o != w]).lower()
-            keep = [t for t in terms if len(cast) == 1 and t.lower() not in str(p.get('art', '')).lower()
-                    or len(cast) > 1 and not any(x in need for x in re.findall(r'[a-z]{4,}', t.lower()))]
+            need = ' '.join(scene + [str(self.characters.get(o, '')) for o in cast if o != w]).lower()
+            keep = [t for t in terms if not any(re.search(r'\b' + x + r'\b', need)
+                                                for x in re.findall(r'[a-z]{4,}', t.lower()))]
             if keep:
                 out.append(', '.join(keep))
         return out

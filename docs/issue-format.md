@@ -26,7 +26,7 @@ Paths in the file (logo, workflow, fonts) are relative to the issue's folder, th
 | `style` | Added to every prompt: the look of the book. Copy it between issues so they match. |
 | `style_extra` | Words added after `style` for this issue only (an era, a season), so an issue can add to the series look without replacing it. |
 | `negative` | Things the model must never paint (text, panel borders, extra fingers...). `negative_extra` adds more. |
-| `cast_avoid` | `NAME: "words"`: what must never be painted on that character (Arin: helmet, beard). Added to the negative of every panel they're in, except any word another character in the panel (or the panel's art) needs, so one brother's "no silver" doesn't take the other's silver crown away. |
+| `cast_avoid` | `NAME: "words"`: what must never be painted on that character (Arin: helmet, beard). Added to the negative of every panel they're in, except any word the panel itself needs (its art, mood, notes, place or style, or another character in it), so one brother's "no silver" doesn't take the other's silver crown away. |
 | `workflow` | The ComfyUI API-format workflow (default `../moss-comic_api.json`). |
 | `engine` | `moss` (default, text to image) or `qwen` (Qwen-Image-Edit-2511 with reference sheets attached; heavier, better likeness). |
 | `takes` | Takes to paint for each new panel (default 1). Three gives you a choice. |
