@@ -66,7 +66,7 @@ folder, and their default `cast_file` / `sheets_dir` (`../_cast/...`) point at t
 | `panels/takes.json` | `comic.py generate` | Seed and prompt used for each take. |
 | `edits.json` | the studio | Hand edits (below). `edits.bak.json` is the version before the last save. |
 | `picks.json` | `faces.py plan` (or you) | `{panel id: take number}`: the default take per panel. |
-| `faces-scores.json` | `faces.py plan` | `{panel id: {take: {score, faces}}}`, shown on the studio's takes. |
+| `faces-scores.json` | `faces.py plan` | `{panel id: {take: {score, faces, faces_found, extra, dupes, grid}}}`, shown on the studio's takes. |
 | `faces-weak.json`, `faces-report.txt`, `issue.facefix.json` | `faces.py plan` | Panels whose best face is below 0.30, and a ready-made face-fix job. |
 | `takes-source.json` | `import_takes.py` | `{panel id: {take: label}}` for imported takes. |
 | `refs.json` | optional | `{panel id: [sheet ids]}` when you'd rather not list `refs` in the script. |
@@ -173,14 +173,33 @@ it, appends output to `<name>.log`, writes `<name>.result.json`, and finally ren
 | `{"cmd": "pipeline", "config": "setup/moss.models.json", "only": ["download"]}` | Background model download. |
 | `{"cmd": "status"}`, `{"cmd": "check"}` | ComfyUI status; sprite-tools model check. |
 
+While a job runs, the add-on keeps the computer awake (Windows `SetThreadExecutionState`, macOS
+`caffeinate`; `COMIC_STUDIO_ALLOW_SLEEP=1` turns it off). A job still marked `.running` when ComfyUI
+starts was cut off by a crash or restart: it goes back in the queue with `_resumed` counted in the
+job file, and painting skips takes that already exist, so it carries on where it stopped. A job cut
+off three times is marked `.failed` instead. (A repeated `only` list, like `["p02_1", "p02_1"]`,
+means "this many new takes", so a resumed one may paint a few more than asked.)
+
 The add-on only accepts those commands, builds arguments from known fields, allows only letters,
 digits and `_ : . -` in ids, and refuses any path outside the comic-studio folder.
 
 ## Face matching
 
 `faces.py cards` finds the largest face on each reference sheet and saves an ID card. `faces.py plan`
-detects faces in every take, compares each with the ID cards of the panel's sheets, penalises a take that
-shows the same person twice (similarity above `DUPE_SIM`), and picks the take with the best score.
+detects faces in every take, compares each with the ID cards of the panel's sheets, and picks the take
+with the best score. Likeness alone picks the wrong take when the model paints the same person twice,
+adds a stranger, or draws a comic page, so a take also loses points for:
+
+| Problem | How it's found | Cost |
+| --- | --- | --- |
+| Extra faces | More faces than the panel's cast has people. Skipped for crowds (`crowd: true`, or art mentioning a crowd, people, soldiers, rulers...); `faces: n` sets the count. | `EXTRA_COST` 0.12 a face, `SOLO_COST` 0.25 when the art says the person is alone |
+| Duplicates | A face that is nobody's best match but scores above `DUPE_SIM` (0.38) and within `DUPE_GAP` (0.22) of someone's best face (0.12 in a crowd, where look-alike extras are normal). | `DUPE_COST` 0.15 each |
+| A grid | Pairs of straight edges a few pixels apart (panel gutters) running down to the bottom edge over most of the height. | `GRID_COST` 0.30 |
+
+`faces-scores.json` records `faces_found`, `extra`, `dupes` and `grid` per take, and the studio shows
+them as red tags. `faces-report.txt` marks panels whose best take still has one of these problems
+("look at this panel"): reword the art and paint new takes, or pick by hand. The face detector misses
+faces in profile and sometimes finds one in a carving, so the tags are a guide, not a verdict.
 A panel's sheets are its `refs`, else its line in `refs.json`, else the sheets of its `cast` and
 `place` that exist (see [issue-format.md](issue-format.md#sheets-for-a-panel)). Sheets of kind
 creature, prop or place (in `sheet-takes/<id>/takes.json`), ids starting with `place_`, and the

@@ -107,7 +107,11 @@ sheets gave duplicate people and copied backgrounds, and Qwen can't put a scar o
    issue; put it in the series folder). Run `comic.py check` and read the prompts and its
    consistency warnings (descriptions an issue replaces, cast with no sheet, names in prompts). Keep
    readable names (places, signs, titles) out of `art`, `places` and `characters`: the model paints
-   them as text. Keep lettering short.
+   them as text. Keep lettering short. Three wordings go wrong every time (check flags the first
+   two): "panel" in `art` ("his face fills the panel") draws a comic page of repeated faces, so write
+   "a huge close-up portrait of ..., a plain dark background"; a hand, palm or face with nobody in
+   `cast` gets a stranger's; and a solo action ("the king hammers iron") gets a helper doing it, so
+   write "one man alone: the king swings the hammer himself, no other people" and `avoid` the helper.
 4. **Paint:** `engine: moss`, `takes: 3`, `headroom: true`, queued with `skip_finalize`. About 1–2
    min a take on an 8 GB RTX 3070 Ti, so a 31-panel issue is roughly 1.5–2.5 h.
 5. **Pick by likeness:** once, get the face models (`python models.py fetch setup/faces.models.json
@@ -115,7 +119,11 @@ sheets gave duplicate people and copied backgrounds, and Qwen can't put a scar o
    comics/_cast/cards` (a series' cards go in `<project>/_cast/cards`; rebuild them after a sheet
    changes). Then `python faces.py plan comics/<issue>` writes `picks.json`,
    `faces-scores.json` (shown in the studio), `faces-report.txt` and `issue.facefix.json` for faces
-   below 0.30. The face fix is optional and small.
+   below 0.30. The face fix is optional and small. The picker also docks takes with more faces than
+   the cast (`crowd: true` exempts a panel), a cast member twice, or a comic-page grid; the studio
+   tags them and `faces-report.txt` marks panels where even the best take has one ("look at this
+   panel"). Reword those and queue 3 retakes named to sort right after the running job. A `pick:` in
+   `issue.yaml` (with `focus`/`zoom` to crop a stray figure) survives later `plan` runs.
 6. **Build** with `--quick` (no PDFs) so the issue opens in the studio; `out/report.txt` lists
    panels whose lettering covers too much.
 7. **Hand fixes in the studio:** `Edit comic.bat` (Windows, `serve.ps1`, nothing to install) or

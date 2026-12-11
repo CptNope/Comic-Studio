@@ -30,7 +30,9 @@ the queue and the last build's warnings.
 ### Pick takes
 Click a panel. Its takes are on the right; click one to use it. ⤢ (or double-click) shows it full
 size. With face matching set up, each take shows its face-match score (higher is closer to the
-character sheets; red is weak). Imported takes carry a label, e.g. "old version"; ✓ marks the take
+character sheets; red is weak). A red tag on a take means a problem face matching found: `+1 face`
+(more faces than the panel's cast), `twin` (someone in the cast appears twice) or `grid` (drawn as a
+comic page); those takes lose points when picking. Imported takes carry a label, e.g. "old version"; ✓ marks the take
 that version used.
 
 ### Reframe the art

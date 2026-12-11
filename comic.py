@@ -1529,8 +1529,55 @@ def consistency_warnings(iss):
             if hits:
                 out.append(f"{p['id']}: the prompt names {', '.join(hits)}; the model may paint it as text. "
                            f"Describe it instead (keep names in captions and balloons)")
+        out += art_warnings(iss, p)
     if no_sheet:
         out.append('No reference sheet yet for: ' + ', '.join(no_sheet) + ' (face matching skips them)')
+    return out
+
+
+PAGE_WORDS = re.compile(r"\b(panels?|comic page|page layout|split screen)\b", re.I)
+BODY_WORDS = re.compile(r"\b(hand|hands|palms?(?!\s*(trees?|groves?|fronds?|leaves))|fingers|fist|face|he|she|his|her|him|"
+                        r"himself|herself)\b", re.I)
+CROWD_WORDS = re.compile(r"\b(crowd|people|folk|villagers|townsfolk|soldiers|guards|knights|rulers|kings|priests|"
+                         r"priestesses|sailors|miners|children|singers|crew|army|families|everyone|others)\b", re.I)
+PERSON_WORDS = re.compile(r"\b(man|woman|boy|girl|king|queen|person|child|figure|his|her)\b", re.I)
+THING_WORDS = re.compile(r"\b(creature|beast|dragon|wyrm|cat|kitten|dog|horse|bird|moth|bat|slime|wisp|mushroom|"
+                         r"lantern|lamp|flame|fire|staff|rod|book|grimoire|ledger|crown|seal|ship|bell|whistle|token|"
+                         r"marker|lockpicks|pole|sword|darkness|shadow|night|sky|weather|smoke)\b", re.I)
+
+
+def is_person(iss, who):
+    """A cast entry that is a person: its sheet was made as a character, or (no record) its
+    description reads like one. Creatures, props, places and the weather are not."""
+    sid = sheet_id_for(iss, who)
+    if sid:
+        sd = iss.path(iss.d.get('sheets_dir', '../_cast/sheets'))
+        rec = os.path.join(os.path.dirname(sd), 'sheet-takes', sid, 'takes.json') if sd else ''
+        try:
+            kind = json.load(open(rec, encoding='utf-8')).get('kind')
+            if kind:
+                return kind == 'character'
+        except (OSError, ValueError):
+            pass
+    desc = str(iss.characters.get(str(who).upper(), '') or '')
+    if PERSON_WORDS.search(desc):
+        return True
+    return not THING_WORDS.search(desc)     # unknown: assume a person, so the warning stays quiet
+
+
+def art_warnings(iss, p):
+    """Two ways an art line goes wrong: it says 'panel' (MOSS then draws a whole comic page, often the
+    same face several times), or it is about someone's hand or face while the cast names no one (the
+    model paints a stranger)."""
+    art = str(p.get('art') or '')
+    out = []
+    m = PAGE_WORDS.search(art)
+    if m:
+        out.append(f"{p['id']}: the art says {m.group(0)!r}; the model may draw a comic page with several "
+                   f"panels. Describe the picture instead (e.g. 'a huge close-up portrait of ...')")
+    if p is not iss.cover and BODY_WORDS.search(art) and not CROWD_WORDS.search(art) and not any(is_person(iss, w) for w in as_list(p.get('cast'))):
+        out.append(f"{p['id']}: the art is about someone ({BODY_WORDS.search(art).group(0)!r}) but the cast names "
+                   f"no one, so the model will paint a stranger. Add who it is to cast")
     return out
 
 

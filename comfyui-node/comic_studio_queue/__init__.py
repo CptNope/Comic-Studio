@@ -23,6 +23,12 @@ Jobs are *.job.json files like:
 <name>.log in the queue folder while it runs. The job file is renamed to .running, then the
 result is written to <name>.result.json (exit code and log) and the job file to .done or .failed.
 
+While a job runs the computer is kept awake (Windows: SetThreadExecutionState; macOS: caffeinate),
+so a long run isn't cut off by sleep; set COMIC_STUDIO_ALLOW_SLEEP=1 to turn that off. A job still
+marked .running when ComfyUI starts was cut off by a crash or restart: it goes back in the queue
+(painting skips takes that already exist, so it carries on), up to twice; after that it is marked
+.failed so a job that keeps crashing ComfyUI can't loop.
+
 Safety: only the commands above run, with arguments built from a fixed set of fields; every
 path must stay inside the comic-studio folder. Nothing else is executed.
 """
@@ -153,12 +159,74 @@ def _run(path, tools, url):
     os.replace(running, base + (".done" if ok else ".failed"))
 
 
+MAX_RESUMES = 2
+
+
+def _resume_stale(queue):
+    """Jobs left as .running by a crash or restart (only one watcher runs per queue, so at startup
+    nothing is really running): back to .job.json, or .failed after MAX_RESUMES tries."""
+    for entry in sorted(os.listdir(queue)):
+        if not entry.endswith(".running"):
+            continue
+        running = os.path.join(queue, entry)
+        base = running[: -len(".running")]
+        try:
+            with open(running, encoding="utf-8") as f:
+                job = json.load(f)
+            tries = int(job.get("_resumed", 0)) + 1
+            with open(base + ".log", "a", encoding="utf-8") as log:
+                log.write(f"\n[comic_studio_queue] cut off by a restart; {'resuming' if tries <= MAX_RESUMES else 'giving up'}"
+                          f" (try {tries})\n")
+            if tries > MAX_RESUMES:
+                with open(base + ".result.json", "w", encoding="utf-8") as f:
+                    json.dump({"job": os.path.basename(base), "ok": False,
+                               "error": f"cut off by a restart {tries} times"}, f, indent=1)
+                os.replace(running, base + ".failed")
+                continue
+            job["_resumed"] = tries
+            with open(running, "w", encoding="utf-8") as f:
+                json.dump(job, f, indent=1)
+            os.replace(running, base + ".job.json")
+            print(f"[comic_studio_queue] resuming {os.path.basename(base)} (cut off by a restart)")
+        except Exception as e:
+            print(f"[comic_studio_queue] could not resume {entry}: {e}")
+
+
+class _Awake:
+    """Keep the computer from sleeping while a job runs. Windows ties the request to the calling
+    thread, so set() is only ever called from the watcher loop's thread."""
+    def __init__(self):
+        self.on = False
+        self.proc = None
+        self.allowed = not os.environ.get("COMIC_STUDIO_ALLOW_SLEEP")
+
+    def set(self, on):
+        if not self.allowed or on == self.on:
+            return
+        self.on = on
+        try:
+            if sys.platform == "win32":
+                import ctypes
+                ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+                ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if on else 0))
+            elif sys.platform == "darwin":
+                if on:
+                    self.proc = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+                elif self.proc:
+                    self.proc.terminate()
+                    self.proc = None
+        except Exception as e:
+            print(f"[comic_studio_queue] keep-awake: {e}")
+
+
 def _loop():
     tools = _tools_dir()
     queue = os.environ.get("COMIC_STUDIO_QUEUE_DIR") or os.path.join(tools, "queue")
     os.makedirs(queue, exist_ok=True)
     time.sleep(5)  # let the server finish starting
     url = _server_url()
+    _resume_stale(queue)
+    awake = _Awake()
     print(f"[comic_studio_queue] watching {queue} (server {url})")
     worker = None
     current = None
@@ -177,6 +245,7 @@ def _loop():
                                                   name="comic_studio_queue_job", daemon=True)
                         worker.start()
                         break
+            awake.set(worker is not None)
         except Exception as e:
             print(f"[comic_studio_queue] {e}")
         time.sleep(POLL_SECONDS)
