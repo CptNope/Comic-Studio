@@ -80,6 +80,9 @@ Click a sheet in the Bible (or a panel's source art) to open it:
   direction. Characters, creatures and props come out as turnaround sheets; places as a wide view.
 - **Redraw with a change:** say what to change and pick where to start (the current sheet or any
   version); everything else is kept. Mirroring a sheet works better than asking for left or right.
+  **Start from another sheet** draws this sheet from a different one, using this sheet's own
+  description: the same person older, a parent, a sibling. The face carries over, so a character's
+  later looks stay recognisably them.
 - **Use your own picture:** drop a PNG or JPEG on the box (or choose a file). It becomes the sheet
   right away and is also kept as a version.
 - **Versions:** every painting, redraw and upload, newest first, with how it was made. **Use this**

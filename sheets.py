@@ -10,11 +10,14 @@ _cast/sheets-old/).
     python sheets.py paint comics/lantern-street ivy --takes 3                  paint from the description
     python sheets.py paint comics place_station --kind place --text "a tiled subway platform at night"
     python sheets.py edit  comics/lantern-street ivy --text "add a scar on her left cheek" --takes 2
+    python sheets.py edit  comics/lantern-street ivy_old --from-sheet ivy --takes 3   a new sheet drawn from another
     python sheets.py use   comics/lantern-street ivy 2                          make take 2 the sheet
     python sheets.py job   comics/_cast/jobs/x.sheets.json                       run a queued list
 
 paint uses the project's panel workflow (MOSS-Image by default) from text. edit redraws the current
-sheet (or --from <take>) with Qwen-Image-Edit-2511, keeping everything but the change you describe.
+sheet (or --from <take>) with Qwen-Image-Edit-2511, keeping everything but the change you describe;
+with --from-sheet it draws a different sheet id from another sheet (the same person older, a parent,
+a sibling), described by its own cast.json entry, so the face carries over.
 The studio queues these as {"cmd": "pipeline", "config": "<project>/_cast/jobs/<name>.sheets.json"}.
 """
 import argparse
@@ -52,6 +55,9 @@ NEGATIVE = ("text, letters, words, labels, captions, names, numbers, watermark, 
 EDIT_TEXT = ("Picture 1 is a reference sheet for a comic. Change it like this: {t}. Keep everything else exactly the same: "
              "the same {who}, the same layout and views, poses, proportions, colours, line style and plain background. "
              "No text, no labels.")
+FROM_TEXT = ("Picture 1 is the reference sheet of {src}. Draw a new reference sheet in exactly the same layout, "
+             "views, poses, line style, colouring and plain background, of {dst}. Keep the face shape, eyes, nose and "
+             "family likeness of Picture 1 and change everything the new description changes{t}. No text, no labels.")
 DEFAULT_STYLE = ("comic book art, bold black ink outlines with brush-like line weight, flat colours, 1990s independent "
                  "comic look")
 
@@ -218,20 +224,31 @@ def paint(project, sid, kind=None, n=1, extra='', url=None):
     return ok
 
 
-def edit(project, sid, text, n=1, src=None, url=None):
-    """n new takes of a sheet redrawn with a change, from the current sheet or one of its takes."""
+def edit(project, sid, text, n=1, src=None, url=None, from_sheet=None, kind=None):
+    """n new takes of a sheet redrawn with a change, from the current sheet or one of its takes; with
+    from_sheet, from another sheet (that sheet's current image) into this id's own description."""
     sys.path.insert(0, HERE)
     import pipeline
     from PIL import Image
-    if src in (None, '', 'current'):
+    if from_sheet:
+        base = sheet_file(project, from_sheet)
+        if not base:
+            raise SystemExit(f'{from_sheet}: no sheet to draw {sid} from. Paint and choose it first.')
+    elif src in (None, '', 'current'):
         base = sheet_file(project, sid)
     else:
         base = os.path.join(takes_dir(project, sid), f'take-{int(src):02d}.png')
     if not base or not os.path.exists(base):
         raise SystemExit(f'{sid}: no sheet (or take {src}) to redraw. Paint one first.')
-    kind = kind_of(project, sid)
+    kind = kind_of(project, sid, kind)
     who = {'character': 'person', 'creature': 'creature', 'prop': 'object', 'place': 'place'}[kind]
-    prompt = EDIT_TEXT.format(t=text.strip().rstrip('.'), who=who)
+    if from_sheet:
+        cast = load_cast(project)
+        desc = lambda i: ' '.join(str(cast.get(i) or i.replace('_', ' ')).split()).rstrip('.')
+        t = text.strip().rstrip('.')
+        prompt = FROM_TEXT.format(src=desc(from_sheet), dst=desc(sid), t=(': ' + t) if t else '')
+    else:
+        prompt = EDIT_TEXT.format(t=text.strip().rstrip('.'), who=who)
     iw, ih = Image.open(base).size
     k = max(1, (iw * ih / 1.15e6) ** .5)
     w, h = int(iw / k) // 16 * 16, int(ih / k) // 16 * 16
@@ -241,7 +258,7 @@ def edit(project, sid, text, n=1, src=None, url=None):
     log['kind'] = kind
     ok = True
     for take in next_numbers(project, sid, n):
-        seed = seed_for(sid, take, text)
+        seed = seed_for(sid, take, text + (from_sheet or ''))
         dest = os.path.join(takes_dir(project, sid), f'take-{take:02d}.png')
         t0 = time.time()
         try:
@@ -252,10 +269,11 @@ def edit(project, sid, text, n=1, src=None, url=None):
             ok = False
             print(f'! {sid} take {take} failed: {e}', flush=True)
             continue
-        log.setdefault('takes', {})[str(take)] = {'how': 'redrawn', 'change': text, 'from': src or 'current',
+        log.setdefault('takes', {})[str(take)] = {'how': 'drawn from ' + from_sheet if from_sheet else 'redrawn',
+                                                  'change': text, 'from': from_sheet or src or 'current',
                                                   'seed': seed, 'made': time.strftime('%Y-%m-%d %H:%M')}
         write_log(project, sid, log)
-        print(f'Done sheet {sid} take {take} (redrawn) in {time.time() - t0:.0f} s', flush=True)
+        print(f'Done sheet {sid} take {take} ({"from " + from_sheet if from_sheet else "redrawn"}) in {time.time() - t0:.0f} s', flush=True)
     return ok
 
 
@@ -282,7 +300,8 @@ def use(project, sid, take):
 
 
 def run_job(path, url=None):
-    """A queued list: {"project": "comics/x", "items": [{"id", "mode": "paint"|"edit", "kind", "text", "takes", "from"}]}"""
+    """A queued list: {"project": "comics/x", "items": [{"id", "mode": "paint"|"edit", "kind", "text", "takes", "from",
+    "from_sheet"}]}. Items run in order, so a sheet drawn from another can follow it in the same list."""
     job = json.load(open(path, encoding='utf-8'))
     project = job.get('project') or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
     if not os.path.isabs(project):
@@ -295,8 +314,17 @@ def run_job(path, url=None):
             ok = False
             continue
         n = max(1, min(int(it.get('takes', 1)), 6))
-        if it.get('mode') == 'edit':
-            ok &= edit(project, sid, str(it.get('text', '')), n, it.get('from'), url)
+        fs = it.get('from_sheet')
+        if fs and not re.match(r'^[A-Za-z0-9_-]{1,60}$', str(fs)):
+            print(f'! bad sheet id {fs!r}', flush=True)
+            ok = False
+            continue
+        if it.get('mode') == 'edit' or fs:
+            try:
+                ok &= edit(project, sid, str(it.get('text', '')), n, it.get('from'), url, fs, it.get('kind'))
+            except SystemExit as e:
+                print(f'! {e}', flush=True)
+                ok = False
         else:
             ok &= paint(project, sid, it.get('kind'), n, str(it.get('text', '') or ''), url)
     return ok
@@ -312,6 +340,7 @@ def main(argv=None):
     ap.add_argument('--text', default='', help='paint: extra description; edit: the change to make')
     ap.add_argument('--takes', type=int, default=1)
     ap.add_argument('--from', dest='src', help='edit: a take number to start from (default: the current sheet)')
+    ap.add_argument('--from-sheet', dest='from_sheet', help='edit: draw this id from another sheet (older, a relative)')
     ap.add_argument('--url', help='ComfyUI URL (default: find it)')
     a = ap.parse_args(argv)
     if a.action == 'job':
@@ -324,9 +353,9 @@ def main(argv=None):
     if a.action == 'use':
         return 0 if use(a.project, a.id, a.take) else 1
     if a.action == 'edit':
-        if not a.text:
-            ap.error('edit needs --text "the change"')
-        return 0 if edit(a.project, a.id, a.text, a.takes, a.src, a.url) else 1
+        if not a.text and not a.from_sheet:
+            ap.error('edit needs --text "the change" (or --from-sheet <id>)')
+        return 0 if edit(a.project, a.id, a.text, a.takes, a.src, a.url, a.from_sheet, a.kind) else 1
     return 0 if paint(a.project, a.id, a.kind, a.takes, a.text, a.url) else 1
 
 

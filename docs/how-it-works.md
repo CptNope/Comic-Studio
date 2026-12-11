@@ -31,7 +31,15 @@ issues are the folders inside it with an `issue.yaml`. The studio calls an issue
 their plain name.
 
 `project.yaml` is optional: `name` (shown in the studio), and for new sheets `style` and
-`workflow` (otherwise the newest issue's `style` and `workflow` are used). Issues in a series folder
+`workflow` (otherwise the newest issue's `style` and `workflow` are used).
+
+It is also the **series canon**: every issue of the project starts from its `style`, `negative`,
+`negative_extra`, `characters`, `places`, `sheet_ids`, `cast_avoid`, `names`, `engine`, `takes`, `headroom`,
+`workflow`, `seed`, `smart_balloons` and `text_size`, so issue 7 is painted from exactly the same
+descriptions as issue 1 without copying them between issue files. An issue's own value wins; for
+`characters`, `places` and `sheet_ids` an issue adds or replaces single entries, and `comic.py check`
+lists every entry an issue replaces (the same goes for `cast_avoid`). `names` from both are joined. A relative `workflow` in
+`project.yaml` is relative to the project folder. Issues in a series folder
 find shared files (`moss-comic_api.json`, `fonts/`) in `comics/` when they aren't in the series
 folder, and their default `cast_file` / `sheets_dir` (`../_cast/...`) point at the series' own
 `_cast/`. `faces.py plan` uses the series' own `_cast/cards` when it exists.
@@ -44,9 +52,9 @@ folder, and their default `cast_file` / `sheets_dir` (`../_cast/...`) point at t
 | `cast.json` | you, the studio | `{"<id>": "description"}`. `cast.bak.json` is the version before the studio's last save. |
 | `comic-bible.md` | you | The series bible. |
 | `sheet-takes/<id>/take-NN.png` | `sheets.py`, the studio (uploads) | Every version of a sheet. |
-| `sheet-takes/<id>/takes.json` | `sheets.py`, the studio | `kind`, `used` (the version in use) and `takes`: how each version was made (`painted` with its prompt and seed, `redrawn` with the change, `uploaded` with the file name). |
+| `sheet-takes/<id>/takes.json` | `sheets.py`, the studio | `kind`, `used` (the version in use) and `takes`: how each version was made (`painted` with its prompt and seed, `redrawn` with the change, `drawn from <id>` for a sheet drawn from another, `uploaded` with the file name). `faces.py cards` makes ID cards only for kind `character` (or no kind). |
 | `sheets-old/` | the studio, `sheets.py use` | Sheets that were replaced. |
-| `jobs/<name>.sheets.json` | the studio | Queued sheet paintings: `{"project": "comics/x", "items": [{"id", "mode": "paint" or "edit", "kind", "text", "takes", "from"}]}`. |
+| `jobs/<name>.sheets.json` | the studio, you | Queued sheet paintings: `{"project": "comics/x", "items": [{"id", "mode": "paint" or "edit", "kind", "text", "takes", "from", "from_sheet"}]}`. Items run in order. `from_sheet` draws the item's id from another sheet's current image (that sheet must already be chosen). |
 | `cards/` | `faces.py cards` | Face ID cards for likeness picking. |
 
 ## Files an issue folder collects
@@ -143,7 +151,7 @@ header, a fresh random key baked into the page each run, so other sites can't wr
 | `PUT /p/<project>/cast/<id>` | `{"desc", "kind"}`: save a sheet's description and kind. |
 | `PUT /p/<project>/upload/<id>` | A PNG or JPEG body: a new version, made the sheet. |
 | `POST /p/<project>/use/<id>?take=N` | Make version N the sheet. |
-| `POST /p/<project>/paint/<id>` | `{"mode": "paint" or "edit", "text", "takes", "kind", "from"}`: queue new versions. |
+| `POST /p/<project>/paint/<id>` | `{"mode": "paint" or "edit", "text", "takes", "kind", "from"}`: queue new versions. `from` is `current`, a version number, or `sheet:<other id>` to draw this sheet from another one (then `text` may be empty). |
 | `GET /fonts/<file>` | Lettering fonts, so the preview matches the build. |
 | `PUT /save/<issue>` | Writes `edits.json` (keeps `edits.bak.json`). |
 | `POST /queue/<issue>/build` | Queues a build with edits. |
@@ -171,10 +179,12 @@ digits and `_ : . -` in ids, and refuses any path outside the comic-studio folde
 ## Face matching
 
 `faces.py cards` finds the largest face on each reference sheet and saves an ID card. `faces.py plan`
-detects faces in every take, compares each with the ID cards of the sheets listed in the panel's `refs`, penalises a take that
+detects faces in every take, compares each with the ID cards of the panel's sheets, penalises a take that
 shows the same person twice (similarity above `DUPE_SIM`), and picks the take with the best score.
-Sheets whose id starts with `place_` or names a creature or crowd type (`NO_FACE` in `faces.py`) are
-skipped.
+A panel's sheets are its `refs`, else its line in `refs.json`, else the sheets of its `cast` and
+`place` that exist (see [issue-format.md](issue-format.md#sheets-for-a-panel)). Sheets of kind
+creature, prop or place (in `sheet-takes/<id>/takes.json`), ids starting with `place_`, and the
+creature and crowd names in `NO_FACE` get no ID card.
 
 The face fix (`issue.facefix.json`) crops around each weak face and redraws only that area with
 Qwen-Image-Edit-2511 and the character's sheet, as a new take. It needs these files in ComfyUI's

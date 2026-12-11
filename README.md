@@ -239,7 +239,7 @@ A **project** is one comic series: a folder `comics/<series>/` with a `project.y
 
 ```
 comics/lantern-street/
-  project.yaml           name: Lantern Street   (optional: style, workflow for new sheets)
+  project.yaml           name: Lantern Street   (optional: the series canon every issue shares)
   _cast/
     sheets/<id>.png      the reference sheet in use for each character, creature, prop, place
     cast.json            {"<id>": "what it shows"}: the words the painter and the studio use
@@ -261,18 +261,28 @@ In the studio's **Bible → Cast, props & places**, click a sheet (or **+ New sh
 
 ![A reference sheet: its description, new paintings, a redraw with a change, or your own picture](docs/images/studio-sheet.jpg)
 
+- **Start from another sheet** to draw a character older or a relative from an approved sheet, so
+  the face carries over.
+
 New versions never replace the sheet by themselves: press **Use this** on the one you want. From the
 command line: `python sheets.py paint comics/lantern-street ivy --takes 3`,
 `python sheets.py edit comics/lantern-street ivy --text "add a red scarf"`,
+`python sheets.py edit comics/lantern-street ivy_old --from-sheet ivy --takes 3`,
 `python sheets.py use comics/lantern-street ivy 2`.
+
+**Keep a long series consistent.** Put the look and every description in the project's
+`project.yaml` (`style`, `negative`, `characters`, `places`, `names`): every issue starts from it, so
+nothing is copied between issue files. Name sheets after the cast (`ARIN@12` → `arin_12.png`) and
+panels need no `refs:`. `python comic.py check` lists any description an issue replaces, cast with no
+sheet yet, and names that would be painted as text. See [docs/issue-format.md](docs/issue-format.md#series-canon).
 
 ## Keep faces consistent (optional)
 
 MOSS paints from text, so a character's face can drift between panels. Comic Studio can score every
 take against reference sheets and pick the closest:
 
-1. Make a reference sheet for each character (above) and list a panel's sheets with
-   `refs: [ivy, kai]`.
+1. Make a reference sheet for each character (above). A panel's sheets come from its `cast`
+   (or list them with `refs: [ivy, kai]`).
 2. Get the face models (once): `python models.py fetch setup/faces.models.json comics setup/faces.download.log`
    and `pip install opencv-python numpy`.
 3. Make ID cards (again whenever a sheet changes):

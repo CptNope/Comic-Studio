@@ -460,13 +460,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if not n.isdigit() or not use_take(pid, sid, int(n)):
                     return self.send(400)
                 return self.json(sheet_detail(pid, sid))
-            if what == 'paint':         # {"mode": "paint"|"edit", "text": "...", "takes": 3, "kind": "...", "from": "current"|n}
+            if what == 'paint':         # {"mode": "paint"|"edit", "text": "...", "takes": 3, "kind": "...", "from": "current"|n|"sheet:<id>"}
                 try:
                     req = json.loads(self.body(1 << 20).decode('utf-8'))
                 except ValueError:
                     return self.send(400)
                 mode = 'edit' if req.get('mode') == 'edit' else 'paint'
-                if mode == 'edit' and not str(req.get('text', '')).strip():
+                other = re.match(r'^sheet:([A-Za-z0-9_-]{1,60})$', str(req.get('from', '')))
+                if mode == 'edit' and not str(req.get('text', '')).strip() and not other:
                     return self.send(400)
                 item = {'id': sid, 'mode': mode, 'text': ' '.join(str(req.get('text', '')).split())[:1500],
                         'takes': max(1, min(int(req.get('takes', 1) or 1), 6))}
@@ -474,6 +475,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     item['kind'] = req['kind']
                 if mode == 'edit' and str(req.get('from', 'current')).isdigit():
                     item['from'] = int(req['from'])
+                if mode == 'edit' and other:      # draw this sheet from another one (older, a relative)
+                    item['from_sheet'] = other.group(1)
                 name = f"studio-sheet-{pid}-{sid}-{mode}-{time.strftime('%Y%m%d-%H%M%S')}"
                 jobs = os.path.join(project_dir(pid), '_cast', 'jobs')
                 os.makedirs(jobs, exist_ok=True)
