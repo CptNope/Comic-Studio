@@ -75,6 +75,68 @@ def load_issue(path):
         data = yaml.safe_load(text)
     data['_path'] = os.path.abspath(path)
     data['_dir'] = os.path.dirname(os.path.abspath(path))
+    if isinstance(data, dict) and 'pages' in data:
+        apply_series(data)
+    return data
+
+
+# Series canon. A project's project.yaml (next to its issue folders) can hold what every issue of the
+# series shares: the look, the negative words, who looks like what, the places, how panels are painted.
+# Each issue starts from it, so issue 7 is painted from the same descriptions as issue 1 and nothing
+# has to be copied between issue files. An issue can still set any of these; for `characters`,
+# `places` and `sheet_ids` it adds or replaces single entries (and `check` points out replacements).
+SERIES_KEYS = ('style', 'negative', 'negative_extra', 'engine', 'takes', 'headroom', 'workflow', 'seed',
+               'smart_balloons', 'text_size')
+SERIES_MAPS = ('characters', 'places', 'sheet_ids')
+
+
+def series_file(issue_dir):
+    """The project.yaml of the series an issue folder belongs to, or None."""
+    f = os.path.join(os.path.dirname(os.path.abspath(issue_dir)), 'project.yaml')
+    return f if os.path.isfile(f) else None
+
+
+def apply_series(data):
+    data.setdefault('_overrides', [])
+    f = series_file(data['_dir'])
+    if not f:
+        return data
+    import yaml
+    try:
+        s = yaml.safe_load(open(f, encoding='utf-8')) or {}
+    except Exception as e:
+        print(f'! {f}: {e}; series canon not used')
+        return data
+    if not isinstance(s, dict):
+        return data
+    used = []
+    for k in SERIES_KEYS:
+        if k in s and k not in data:
+            used.append(k)
+            v = s[k]
+            if k == 'workflow' and v and not os.path.isabs(str(v)):
+                v = os.path.normpath(os.path.join(os.path.dirname(f), str(v)))
+            data[k] = v
+    for k in SERIES_MAPS:
+        base = s.get(k) or {}
+        if not isinstance(base, dict) or not base:
+            continue
+        used.append(k)
+        up = (lambda x: str(x).upper()) if k == 'characters' else (lambda x: str(x))
+        merged = {up(n): v for n, v in base.items()}
+        for n, v in (data.get(k) or {}).items():
+            n2 = up(n)
+            if n2 in merged and ' '.join(str(merged[n2]).split()) != ' '.join(str(v).split()):
+                data['_overrides'].append((k, n2))
+            merged[n2] = v
+        data[k] = merged
+    names = [str(n) for n in (s.get('names') or [])] + [str(n) for n in (data.get('names') or [])]
+    if names:
+        data['names'] = list(dict.fromkeys(names))
+    if s.get('names'):
+        used.append('names')
+    if used:
+        data['_series'], data['_series_keys'] = f, used
     return data
 
 
@@ -500,11 +562,7 @@ def generate_qwen(iss, url=None, only=None, extra=1, limit=None):
     started, ok = time.time(), True
     try:
         for n, (p, take) in enumerate(want, 1):
-            refs = as_list(p.get('refs'))
-            if not refs:
-                f = os.path.join(iss.dir, 'refs.json')
-                if os.path.exists(f):
-                    refs = json.load(open(f, encoding='utf-8')).get(p['id'], [])
+            refs = auto_refs(iss, p)
             people = [r for r in refs if not str(r).startswith('place_') and sheet_path(iss, r)]
             places = [r for r in refs if str(r).startswith('place_') and sheet_path(iss, r)] \
                 if iss.d.get('sheet_places', False) else []
@@ -943,7 +1001,7 @@ class Book:
                               'pick': int(re.search(r'take-(\d+)', use).group(1)) if use else None,
                               'shape': self.iss.shape(p), 'prompt': self.iss.prompt(p),
                               'direction': pe.get('direction', ''), 'avoid': pe.get('avoid', ''),
-                              'prompt_edited': bool(pe.get('prompt')), 'refs': list(p.get('refs') or []), 'items': []}
+                              'prompt_edited': bool(pe.get('prompt')), 'refs': auto_refs(self.iss, p), 'items': []}
             self.cur_page['panels'].append(self.cur_panel)
         self.letter(im, p, (x0, y0, x1, y1))
         self.cur_panel = None
@@ -1198,7 +1256,7 @@ class Book:
             layout['cover'] = {'id': 'cover', 'file': 'pages/cover.png', 'takes': [rel(f) for f in iss.takes('cover')],
                                'art': rel(use) if use else None,
                                'pick': int(re.search(r'take-(\d+)', use).group(1)) if use else None,
-                               'prompt': iss.prompt(iss.cover), 'refs': list(iss.cover.get('refs') or []),
+                               'prompt': iss.prompt(iss.cover), 'refs': auto_refs(iss, iss.cover),
                                'prompt_edited': bool(iss.pedit('cover').get('prompt')),
                                'direction': iss.pedit('cover').get('direction', ''),
                                'avoid': iss.pedit('cover').get('avoid', '')}
@@ -1407,8 +1465,49 @@ def check(iss):
                     problems.append(f"{p['id']}: {e}")
         w, h = iss.size(p)
         print(f"\n[{p['id']}] page {p.get('_page', 'cover')}, {iss.shape(p)} {w}x{h}, takes {len(iss.takes(p['id']))}\n{pr}")
+    warnings = consistency_warnings(iss)
+    if warnings:
+        print('\nConsistency warnings:\n' + '\n'.join(warnings))
     print('\n' + ('\n'.join(problems) if problems else 'Issue file looks good.'))
     return not problems
+
+
+def consistency_warnings(iss):
+    """Things that make a series drift: an issue replacing a series description, cast or refs with no
+    reference sheet, and names from the series' `names:` list inside a prompt (painted as text)."""
+    out = []
+    if iss.d.get('_series'):
+        print(f"Series canon from {os.path.relpath(iss.d['_series'], iss.dir)}: {', '.join(iss.d['_series_keys'])}")
+    for kind, name in iss.d.get('_overrides', []):
+        out.append(f"{kind} {name}: this issue replaces the series description (fine on purpose; otherwise "
+                   f"change it in project.yaml so every issue gets it)")
+    d = iss.path(iss.d.get('sheets_dir', '../_cast/sheets'))
+    has_sheets = bool(d and os.path.isdir(d) and glob.glob(os.path.join(d, '*.png')))
+    names = [n for n in (iss.d.get('names') or []) if str(n).strip()]
+    pats = [(n, re.compile(r'(?<![A-Za-z])' + re.escape(str(n)) + r'(?![A-Za-z])', re.I)) for n in names]
+    no_sheet, seen = [], set()
+    for p in iss.all_art():
+        for r in as_list(p.get('refs')):
+            if not sheet_path(iss, str(r)):
+                out.append(f"{p['id']}: refs lists {r!r} but there is no sheet {r}.png")
+        if has_sheets:
+            for who in as_list(p.get('cast')):
+                sid = sheet_id_for(iss, who)
+                if sid not in seen and not sheet_path(iss, sid):
+                    no_sheet.append(f"{who} ({sid})")
+                seen.add(sid)
+        if pats:
+            try:
+                pr = iss.prompt(p)
+            except SystemExit:
+                continue
+            hits = [n for n, rx in pats if rx.search(pr)]
+            if hits:
+                out.append(f"{p['id']}: the prompt names {', '.join(hits)}; the model may paint it as text. "
+                           f"Describe it instead (keep names in captions and balloons)")
+    if no_sheet:
+        out.append('No reference sheet yet for: ' + ', '.join(no_sheet) + ' (face matching skips them)')
+    return out
 
 
 # ======================================================================== reference sheets
@@ -1427,13 +1526,48 @@ def sheet_path(iss, sid):
     return None
 
 
-def panel_refs(iss, p):
+def sheet_slug(name):
+    return re.sub(r'[^a-z0-9]+', '_', str(name).lower()).strip('_')
+
+
+def sheet_id_for(iss, name, place=False):
+    """The sheet id for a cast name or place key: `sheet_ids` in the series or issue file, else the
+    name in lower case with anything else turned into _ (ARIN@12 -> arin_12; a place -> place_<key>)."""
+    ids = iss.d.get('sheet_ids') or {}
+    for k in ((name,) if place else (str(name).upper(), name)):
+        if k in ids:
+            return str(ids[k])
+    return ('place_' if place else '') + sheet_slug(name)
+
+
+def auto_refs(iss, p):
+    """The sheets of who and what is in a panel: its `refs`, else refs.json, else the sheets of its
+    cast and place that exist (so face matching and the qwen engine work without a refs list)."""
     refs = as_list(p.get('refs'))
-    if not refs:
-        f = os.path.join(iss.dir, 'refs.json')
-        if os.path.exists(f):
-            refs = json.load(open(f, encoding='utf-8')).get(p['id'], [])
-    return [r for r in refs if not str(r).startswith('place_')]
+    if refs:
+        return [str(r) for r in refs]
+    f = os.path.join(iss.dir, 'refs.json')
+    if os.path.exists(f):
+        try:
+            got = json.load(open(f, encoding='utf-8')).get(p['id'])
+        except ValueError:
+            got = None
+        if got:
+            return [str(r) for r in got]
+    out = []
+    for who in as_list(p.get('cast')):
+        sid = sheet_id_for(iss, who)
+        if sid not in out and sheet_path(iss, sid):
+            out.append(sid)
+    if p.get('place'):
+        sid = sheet_id_for(iss, p['place'], place=True)
+        if sheet_path(iss, sid):
+            out.append(sid)
+    return out
+
+
+def panel_refs(iss, p):
+    return [r for r in auto_refs(iss, p) if not str(r).startswith('place_')]
 
 
 REFINE_TEXT = ("Picture 1 is a finished comic book panel. Redraw Picture 1 keeping exactly its composition, camera "

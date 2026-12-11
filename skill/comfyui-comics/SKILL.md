@@ -26,8 +26,9 @@ downloads with sizes), then `python setup/check.py` with ComfyUI open. Model dow
 
 ## Projects and reference sheets
 
-A **project** is a comic series: `comics/<series>/` with a `project.yaml` (`name:`, optional
-`style`/`workflow` for new sheets) or a `_cast/` folder, holding its issues and its own `_cast/`
+A **project** is a comic series: `comics/<series>/` with a `project.yaml` (`name:`, and the series
+canon every issue starts from: `style`, `negative`, `characters`, `places`, `names`, `sheet_ids`,
+`engine`, `takes`, `headroom`, `workflow`) or a `_cast/` folder, holding its issues and its own `_cast/`
 (`sheets/<id>.png`, `cast.json` descriptions, `comic-bible.md`, `sheet-takes/<id>/take-NN.png` with
 `takes.json`, `sheets-old/`). Issues kept directly in `comics/` are the "Main" project (named by
 `comics/project.yaml`). The studio has a project menu and a + Project button (name, look, optional issue 1 from the template); issues of a series folder are addressed as
@@ -84,23 +85,37 @@ strength changes nothing, at high strength it pastes the reference sheet in; dra
 sheets gave duplicate people and copied backgrounds, and Qwen can't put a scar on a chosen side
 (mirror the sheet instead).
 
-1. **Sheets:** one reference sheet per recurring character, prop, creature and place in the
-   project's `_cast/sheets/<id>.png`, described in its `_cast/cast.json` (paint them from the
-   studio's Bible or with `sheets.py`); panels list theirs in `refs:`. Check every sheet with the user
-   before a run. Put the series bible in the project's `_cast/comic-bible.md`.
-2. **Script:** start from `comics/_template/issue.yaml` (`comics/lantern-street/example-01` is a complete small
-   issue; put it in the series folder). Run `comic.py check` and read the prompts. Keep readable names (places, signs, titles)
-   out of `art`, `places` and `characters`: the model paints them as text. Keep lettering short.
-3. **Paint:** `engine: moss`, `takes: 3`, `headroom: true`, queued with `skip_finalize`. About 1–2
+1. **Series canon:** put the look and every description in the project's `project.yaml`
+   (`style`, `negative`, `characters`, `places`, `names`, and `engine`/`takes`/`headroom`): every
+   issue starts from it, so issues never drift apart through copied text. Give each look of a
+   character its own name (`ARIN@12`, `ARIN@19`) instead of editing a description between issues.
+   `names:` lists every proper name (people, places, the title) so `check` can catch them in prompts.
+2. **Sheets:** one reference sheet per recurring character look, prop, creature and place in the
+   project's `_cast/sheets/<id>.png`, described in its `_cast/cast.json` (looks only, no names; paint
+   them from the studio's Bible or with `sheets.py`). Name sheets after the cast (`ARIN@12` →
+   `arin_12`, place `brightwater` → `place_brightwater`) and panels get their sheets from `cast` and
+   `place` with no `refs:` (or map names with `sheet_ids:`). Set each sheet's kind (character,
+   creature, prop, place): only characters get face cards. Draw a character's later looks and their
+   relatives **from** an approved sheet (`sheets.py edit <project> arin_19 --from-sheet arin_12`, or
+   the studio's "Start from another sheet"), so the face carries over. Check every sheet with the
+   user before a run; a derived sheet can only be queued once its source sheet is chosen. Put the
+   series bible in the project's `_cast/comic-bible.md`.
+3. **Script:** start from `comics/_template/issue.yaml` (`comics/lantern-street/example-01` is a complete small
+   issue; put it in the series folder). Run `comic.py check` and read the prompts and its
+   consistency warnings (descriptions an issue replaces, cast with no sheet, names in prompts). Keep
+   readable names (places, signs, titles) out of `art`, `places` and `characters`: the model paints
+   them as text. Keep lettering short.
+4. **Paint:** `engine: moss`, `takes: 3`, `headroom: true`, queued with `skip_finalize`. About 1–2
    min a take on an 8 GB RTX 3070 Ti, so a 31-panel issue is roughly 1.5–2.5 h.
-4. **Pick by likeness:** once, get the face models (`python models.py fetch setup/faces.models.json
+5. **Pick by likeness:** once, get the face models (`python models.py fetch setup/faces.models.json
    comics setup/faces.download.log`) and run `python faces.py cards comics/_cast/sheets
-   comics/_cast/cards`. Then `python faces.py plan comics/<issue>` writes `picks.json`,
+   comics/_cast/cards` (a series' cards go in `<project>/_cast/cards`; rebuild them after a sheet
+   changes). Then `python faces.py plan comics/<issue>` writes `picks.json`,
    `faces-scores.json` (shown in the studio), `faces-report.txt` and `issue.facefix.json` for faces
    below 0.30. The face fix is optional and small.
-5. **Build** with `--quick` (no PDFs) so the issue opens in the studio; `out/report.txt` lists
+6. **Build** with `--quick` (no PDFs) so the issue opens in the studio; `out/report.txt` lists
    panels whose lettering covers too much.
-6. **Hand fixes in the studio:** `Edit comic.bat` (Windows, `serve.ps1`, nothing to install) or
+7. **Hand fixes in the studio:** `Edit comic.bat` (Windows, `serve.ps1`, nothing to install) or
    `./edit-comic.sh` / `python comics/studio/serve.py` (any OS), at http://127.0.0.1:8790/ (to
    8799). The user picks takes, reframes, moves and rewords lettering, adds direction or rewrites the
    full prompt and paints 1 or 3 new takes or a whole page, then **Rebuild pages**. A restart of the

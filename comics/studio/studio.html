@@ -790,9 +790,9 @@ async function renderSheet(id) {
       <p class="hint">Paints from the description with the project's style, as a turnaround (characters, creatures, props) or a wide view (places). About a minute each; ComfyUI must be open.</p>
       <h4>Redraw with a change</h4>
       <textarea id="shChange" placeholder="e.g. add a scar across his left cheek; make the coat longer; remove the backpack" style="min-height:60px"></textarea>
-      <div class="row"><label>Start from</label><select id="shFrom"><option value="current">the current sheet</option>${d.takes.map(t => `<option value="${t.n}">version ${t.n}</option>`).join('')}</select></div>
+      <div class="row"><label>Start from</label><select id="shFrom"><option value="current">the current sheet</option>${d.takes.map(t => `<option value="${t.n}">version ${t.n}</option>`).join('')}${(() => { const o = Object.keys(S.cast.info || {}).filter(n => n !== id && S.cast.info[n].file); return o.length ? `<optgroup label="another sheet (older, a relative)">${o.map(n => `<option value="sheet:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>` : ''; })()}</select></div>
       <div class="row"><button id="shEdit1">Redraw 1</button><button id="shEdit2">Redraw 2</button></div>
-      <p class="hint">Keeps everything else the same (Qwen-Image-Edit-2511). Mirroring the sheet works better than asking for left or right.</p>
+      <p class="hint">Keeps everything else the same (Qwen-Image-Edit-2511). Mirroring the sheet works better than asking for left or right. Starting from another sheet draws this one from it, using this sheet's own description: the same person older, a parent, a sibling. Save the description first.</p>
       <h4>Use your own picture</h4>
       <label class="drop" id="shDrop">Drop an image here or <u>choose a file</u><input type="file" id="shFile" accept="image/png,image/jpeg" hidden></label>
       <p class="hint">It becomes the sheet right away (it's also kept as a version). Replaced sheets are kept in _cast/sheets-old. If you use face matching, rebuild the ID cards afterwards: <code>python faces.py cards</code>.</p>
@@ -824,7 +824,8 @@ async function renderSheet(id) {
   async function paint(mode, n) {
     const sid = await ensure(); if (!sid) return;
     const text = mode === 'edit' ? $('#shChange').value.trim() : $('#shExtra').value.trim();
-    if (mode === 'edit' && !text) { err('Say what to change.'); return; }
+    const other = mode === 'edit' && $('#shFrom').value.startsWith('sheet:');
+    if (mode === 'edit' && !text && !other) { err('Say what to change.'); return; }
     if (mode === 'edit' && !d.file && $('#shFrom').value === 'current') { err('There is no sheet to redraw yet: paint one, or pick a version to start from.'); return; }
     const r = await api(`/p/${P}/paint/${encodeURIComponent(sid)}`, { method: 'POST', body: JSON.stringify({ mode, text, takes: n, kind: $('#shKind').value, from: $('#shFrom').value }) });
     if (!r.ok) { err('Could not queue that. Is the studio window still open?'); return; }

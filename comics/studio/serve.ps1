@@ -379,16 +379,18 @@ while ($listener.IsListening) {
         if ($n -match '^\d+$' -and (Use-Take $pdir $sid ([int]$n))) { $bytes = Json (Get-Sheet $pdir $sid) } else { $res.StatusCode = 400 }
       }
       elseif ($method -eq 'POST' -and $what -eq 'paint') {
-        # {"mode": "paint"|"edit", "text": "...", "takes": 3, "kind": "...", "from": "current"|n}: queue new versions
+        # {"mode": "paint"|"edit", "text": "...", "takes": 3, "kind": "...", "from": "current"|n|"sheet:<id>"}: queue new versions
         $r2 = [Text.Encoding]::UTF8.GetString((Read-Body $req 1MB)) | ConvertFrom-Json
         $mode = 'paint'; if ($r2.mode -eq 'edit') { $mode = 'edit' }
         $text = (([string]$r2.text) -replace '\s+', ' ').Trim(); if ($text.Length -gt 1500) { $text = $text.Substring(0, 1500) }
-        if ($mode -eq 'edit' -and -not $text) { $res.StatusCode = 400 }
+        $other = ''; if (([string]$r2.from) -match '^sheet:([A-Za-z0-9_-]{1,60})$') { $other = $Matches[1] }
+        if ($mode -eq 'edit' -and -not $text -and -not $other) { $res.StatusCode = 400 }
         else {
           $nt = 1; try { $nt = [Math]::Max(1, [Math]::Min(6, [int]$r2.takes)) } catch { }
           $item = [ordered]@{ id = $sid; mode = $mode; text = $text; takes = $nt }
           if ($kinds -contains $r2.kind) { $item.kind = $r2.kind }
           if ($mode -eq 'edit' -and ([string]$r2.from) -match '^\d+$') { $item.from = [int]$r2.from }
+          if ($mode -eq 'edit' -and $other) { $item.from_sheet = $other }
           $name = "studio-sheet-$pid_-$sid-$mode-" + (Get-Date -Format 'yyyyMMdd-HHmmss')
           $jd = Join-Path $cd 'jobs'; [void][IO.Directory]::CreateDirectory($jd)
           $prel = Rel $pdir

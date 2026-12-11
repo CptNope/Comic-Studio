@@ -63,7 +63,7 @@ def cards(sheets, out):
     made = []
     for f in sorted(glob.glob(os.path.join(sheets, '*.png'))):
         cid = os.path.splitext(os.path.basename(f))[0]
-        if cid.startswith(NO_FACE):
+        if cid.startswith(NO_FACE) or sheet_kind(sheets, cid) not in (None, 'character'):
             continue
         img = cv2.imread(f)
         faces = detect(img, 0.6)
@@ -83,7 +83,25 @@ def cards(sheets, out):
     return made
 
 
+def sheet_kind(sheets, cid):
+    """The kind the studio or sheets.py recorded for a sheet (character, creature, prop, place), or None.
+    Only characters get face cards: a creature, prop or place has no face to match."""
+    f = os.path.join(os.path.dirname(os.path.abspath(sheets)), 'sheet-takes', cid, 'takes.json')
+    try:
+        return json.load(open(f, encoding='utf-8')).get('kind')
+    except (OSError, ValueError):
+        return None
+
+
 def issue_panels(idir):
+    """Each panel's sheets, worked out the way comic.py does (refs, refs.json, or its cast and place)."""
+    try:
+        sys.path.insert(0, HERE)
+        import comic
+        iss = comic.Issue(os.path.join(idir, 'issue.yaml'))
+        return iss.d, [(p['id'], comic.auto_refs(iss, p)) for p in iss.all_art()]
+    except ImportError:
+        pass
     import yaml
     d = yaml.safe_load(open(os.path.join(idir, 'issue.yaml'), encoding='utf-8'))
     refs_file = os.path.join(idir, 'refs.json')

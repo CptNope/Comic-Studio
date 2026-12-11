@@ -13,7 +13,8 @@ author: Your Name
 workflow: ../moss-comic_api.json
 takes: 1
 
-# Copy style and negative from your last issue so the books match.
+# In a series folder, keep style, negative, characters and places in the project's project.yaml
+# instead: every issue starts from it, so the books match. Otherwise copy them from your last issue.
 style: "comic book panel art, bold black ink outlines with brush-like line weight, heavy spot blacks, flat colours with a coarse halftone dot texture in the shadows, 1990s independent comic look, limited palette of <your colours>, dramatic lighting, no text, no letters, no speech balloons, no captions, no sound effects, no panel borders"
 negative: "text, letters, words, speech bubble, caption box, sound effect lettering, logo, watermark, signature, panel borders, multiple panels, comic page layout, photorealistic, 3D render, anime style, manga, chibi, glossy digital painting, extra fingers, deformed hands, different face, inconsistent costume, writing on clothing, name tags, lettering on uniforms, signs with words"
 

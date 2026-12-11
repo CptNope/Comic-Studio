@@ -34,6 +34,28 @@ Paths in the file (logo, workflow, fonts) are relative to the issue's folder, th
 | `characters` | `NAME: "looks only"`. A panel lists who is in it with `cast: [NAME, ...]`, and their looks go into its prompt. |
 | `places` | `key: "description"`. A panel uses one with `place: key`. |
 | `cast_file`, `sheets_dir` | Reference sheets and their descriptions (default `../_cast/cast.json`, `../_cast/sheets`: the series' own `_cast/`). Used by the `qwen` engine, face matching and the studio's Bible, where you can also paint and replace sheets. |
+| `sheet_ids` | `NAME: sheet id` (and `place key: sheet id`) when a sheet's id isn't the name in lower case. See [Sheets for a panel](#sheets-for-a-panel). |
+| `names` | Names the model must never see: people, places, the title. `comic.py check` warns when one turns up in a prompt (they get painted as text). |
+
+### Series canon
+
+Everything above under Painting can live once in the series' `project.yaml` instead of in every
+issue: each issue starts from it (see [how-it-works.md](how-it-works.md#projects)). Put the look
+(`style`, `negative`), every description (`characters`, `places`) and `names` there, and an issue
+only lists what is new to it. An issue can still replace a description; `comic.py check` lists each
+one, so a replacement is always on purpose. This is what keeps issue 7 looking like issue 1.
+
+Give a character a new name for each look they have (`ARIN@12`, `ARIN@19`) rather than changing one
+description between issues; balloons still say `ARIN:`, because speakers aren't looked up.
+
+### Sheets for a panel
+
+A panel's reference sheets (shown in the studio, attached by the `qwen` engine and used by face
+matching) are its `refs`, else its line in a `refs.json` next to the issue, else worked out from the
+panel: each `cast` name's sheet (`sheet_ids`, or the name in lower case with anything else turned
+into `_`: `ARIN@12` → `arin_12`) and its `place`'s sheet (`place_<key>`), whichever exist. So with
+sheets named after the cast, panels need no `refs` at all. `comic.py check` warns about `refs` with
+no sheet, and lists cast members who have no sheet yet.
 
 ## Pages
 
@@ -124,4 +146,6 @@ back:
 - **Frame every shot.** Start `art` with the framing (close-up, medium, wide, very wide, over the
   shoulder, from below). It changes the picture more than any adjective.
 - **Describe people the same way every time.** That's what `characters` is for; don't re-describe
-  them in `art`.
+  them in `art`. Keep the descriptions in the series' `project.yaml` so every issue uses the same
+  words.
+- **Run `comic.py check` before painting.** Read its prompts and its consistency warnings.

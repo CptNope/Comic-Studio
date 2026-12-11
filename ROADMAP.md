@@ -40,7 +40,14 @@ welcome: open an issue to talk about anything here.
 - 📋 **Rebuild face ID cards from the studio** when a character's sheet changes.
 - 📋 **Edit the script in the studio.** Panel art, cast and place fields in a form, written back to
   `issue.yaml` (keeping comments).
-- 📋 **Generic `NO_FACE`.** Mark sheets as "no face" in `cast.json` instead of a list in `faces.py`.
+- ✅ **Generic `NO_FACE`.** Face cards only for sheets of kind character (creatures, props and places
+  are skipped by their kind).
+- ✅ **Series canon.** `project.yaml` holds the look, descriptions and `names` every issue shares;
+  `check` lists replacements, cast without sheets and names that would be painted as text.
+- ✅ **Sheets from cast.** Panels get their reference sheets from `cast` and `place` when they have no
+  `refs`.
+- ✅ **Sheets drawn from sheets.** A character older, or a relative, drawn from an approved sheet
+  (studio and `sheets.py edit --from-sheet`).
 - 📋 **CI.** GitHub Actions: build the example issue, smoke-test `serve.py`, lint.
 
 ## 0.3: Better pages 📋
