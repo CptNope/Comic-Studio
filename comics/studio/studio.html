@@ -49,6 +49,7 @@
   .take b { position: absolute; left: 4px; top: 4px; background: #000c; padding: 1px 6px; border-radius: 4px; font-size: 11.5px; }
   .take i { position: absolute; right: 4px; bottom: 4px; background: #000c; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-style: normal; color: var(--rot); }
   .take i.low { color: var(--bad); }
+  .take u.flag { position: absolute; left: 4px; top: 24px; background: #9a2a2ae6; color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; text-decoration: none; white-space: nowrap; }
   .take em.src { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 52px); background: #2a3a8acc; color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .jobs { display: grid; gap: 6px; }
   .job { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; font-size: 12px; }
@@ -201,9 +202,12 @@ const S = {
   project: null, projects: [],   // project: a comic series ('_' is comics/ itself)
 };
 const imgs = new Map();
+const IMG_KEEP = 48;   // full-size pages are ~25 MB each once decoded: keep only the most recent ones
 function img(src) {
   let e = imgs.get(src);
-  if (!e) { e = new Image(); e.onload = () => draw(); e.onerror = () => { e.bad = true; draw(); }; e.src = src; imgs.set(src, e); }
+  if (e) { imgs.delete(src); imgs.set(src, e); return e; }   // most recently used goes last
+  e = new Image(); e.onload = () => draw(); e.onerror = () => { e.bad = true; draw(); }; e.src = src; imgs.set(src, e);
+  while (imgs.size > IMG_KEEP) { const [k, old] = imgs.entries().next().value; old.onload = old.onerror = null; old.src = ''; imgs.delete(k); }
   return e;
 }
 const toast = (msg, ms = 2600) => { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', ms); };
@@ -680,6 +684,15 @@ function inspector() {
   $('#itReset').onclick = () => { snapshot(); if (o.extra) { S.edits.extra[o.pid].splice(o.xi, 1); S.sel = { pid: o.pid }; } else delete S.edits.items[iKey(o.pid, o.iid)]; changed(); inspector(); };
 }
 function scoreOf(pid, n) { const s = S.scores[pid]; return s && s[String(n)]; }
+// faces.py's warnings for a take: more faces than the cast, the same person twice, a comic-page grid
+function takeFlags(sc) {
+  if (!sc) return [];
+  const f = [];
+  if (sc.extra) f.push([`+${sc.extra} face${sc.extra > 1 ? 's' : ''}`, `${sc.faces_found} faces found, ${sc.extra} more than the panel's cast`]);
+  if (sc.dupes) f.push([`${sc.dupes > 1 ? sc.dupes + '× ' : ''}twin`, 'someone in the cast appears twice']);
+  if (sc.grid) f.push(['grid', 'drawn as a comic page with several panels']);
+  return f;
+}
 function panelInspector(pid) {
   const ps = $('#panelSec'), cover = pid === 'cover';
   const p = cover ? S.layout.cover : panelOf(pid); if (!p) { ps.innerHTML = ''; return; }
@@ -689,10 +702,11 @@ function panelInspector(pid) {
   let h = `<h2>${cover ? 'Cover' : 'Panel'} · ${esc(pid)}</h2><div class="takes">`;
   takes.forEach(t => {
     const n = +(t.match(/take-(\d+)/) || [0, 0])[1], sc = scoreOf(pid, n), from = ((S.layout.sources || {})[pid] || {})[String(n)];
-    h += `<button class="take ${n === cur ? 'sel' : ''}" data-n="${n}" title="Use take ${n}${from ? ` · from ${from}` : ''}${sc ? ` · face match ${sc.score}` : ''}">${from ? `<em class="src">${esc(from)}</em>` : ''}
-      <img loading="lazy" src="${ifile(t)}?thumb=1&m=${encodeURIComponent(t)}" alt=""><b>${n}</b>${sc ? `<i class="${sc.score < .3 ? 'low' : ''}">${sc.score.toFixed(2)}</i>` : ''}<span class="big" data-big="${esc(t)}" title="See take ${n} full size">⤢</span></button>`;
+    const flags = takeFlags(sc);
+    h += `<button class="take ${n === cur ? 'sel' : ''}" data-n="${n}" title="Use take ${n}${from ? ` · from ${from}` : ''}${sc ? ` · face match ${sc.score}` : ''}${flags.map(f => ` · ${f[1]}`).join('')}">${from ? `<em class="src">${esc(from)}</em>` : ''}
+      <img loading="lazy" src="${ifile(t)}?thumb=1&m=${encodeURIComponent(t)}" alt=""><b>${n}</b>${flags.length ? `<u class="flag">${esc(flags.map(f => f[0]).join(' · '))}</u>` : ''}${sc ? `<i class="${sc.score < .3 ? 'low' : ''}">${sc.score.toFixed(2)}</i>` : ''}<span class="big" data-big="${esc(t)}" title="See take ${n} full size">⤢</span></button>`;
   });
-  h += `</div>${S.scores[pid] ? '<p class="hint">Green numbers: how well the faces match the character sheets (higher is closer).</p>' : ''}`;
+  h += `</div>${S.scores[pid] ? '<p class="hint">Green numbers: how well the faces match the character sheets (higher is closer). Red tags: more faces than the cast, someone twice (twin), or a comic-page grid; those takes lose points.</p>' : ''}`;
   if (Object.keys((S.layout.sources || {})[pid] || {}).length) h += '<p class="hint">Labelled takes were brought in from earlier versions (take 11 on). New paints never replace them.</p>';
   if (!cover) {
     const a = artFor(p);
@@ -998,6 +1012,8 @@ async function openIssue(id) {
   S.edits = await getJSON(ifile('edits.json'), null) || {};
   for (const k of ['panels', 'items', 'extra']) S.edits[k] = S.edits[k] || {};
   S.undo = []; S.redo = []; S.sel = null; S.pageIx = 0; S.takes = {};
+  for (const old of imgs.values()) { old.onload = old.onerror = null; old.src = ''; }
+  imgs.clear();                         // another issue: drop the last one's pictures
   await loadLayout(false);
   setSave('All saved');
   poll();

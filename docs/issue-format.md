@@ -84,7 +84,10 @@ as fractions of the page: `[[0, 0, 1, .5], [0, .5, .5, 1], [.5, .5, 1, 1]]`.
 | `sfx` | A sound effect: `"KRNCH"`. `sfx_at: br` (`bl`, `tr`, `tl`, `c`), `sfx_color: "#FF9A2E"`. |
 | `shape` | `tall`, `square`, `wide` or `banner`. Normally worked out from the panel's box. |
 | `focus` | `[x, y]` where to centre the crop (0..1, default `[0.5, 0.42]`). The studio's Frame art sets this for you. |
-| `pick` | Which take to use. The studio's pick wins over this. |
+| `zoom` | Crop tighter than the panel's box (1 = fit, 1.4 = 40% closer). With `focus`, crops a stray figure out of an otherwise good take. |
+| `pick` | Which take to use. The studio's pick wins over this; both win over `picks.json`. |
+| `crowd` | `true` when the panel is meant to have more faces than its cast (a crowd, extras). Face matching then doesn't count extra faces against a take. Art that mentions a crowd, people, soldiers, rulers and the like counts as a crowd already. |
+| `faces` | How many faces the panel should have, when it isn't the cast's head count. |
 | `takes` | Takes to paint for this panel when it's new. |
 | `id` | Normally `p<page>_<panel>` (`p03_2`). Set your own if you like. |
 
@@ -150,4 +153,14 @@ back:
 - **Describe people the same way every time.** That's what `characters` is for; don't re-describe
   them in `art`. Keep the descriptions in the series' `project.yaml` so every issue uses the same
   words.
-- **Run `comic.py check` before painting.** Read its prompts and its consistency warnings.
+- **Never say "panel" in `art`.** "Only his face fills the panel" makes MOSS draw a whole comic
+  page, often with the same face several times. Describe the picture: `a huge close-up portrait of
+  one gaunt young man's face, from his eyebrows to his chin, a plain dark background`.
+- **Put whoever acts in the cast.** A close-up of a hand, a palm or a face needs its owner in `cast`;
+  without one the model paints a stranger (a woman's hands holding the flame, not the king's).
+- **Solo actions: say the person is alone and does it himself.** "The king hammers iron at the
+  forge" gets a blacksmith hammering while the king watches; "one man alone: the bearded king swings
+  the hammer himself, no other people" doesn't. Add the stray figure to `avoid` (`blacksmith, second
+  man`).
+- **Run `comic.py check` before painting.** Read its prompts and its consistency warnings; it also
+  flags art that says "panel" and art about someone's hand or face with no one in the cast.

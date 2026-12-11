@@ -182,8 +182,9 @@ function Get-Status([string]$prefix) {
     $name = $j.Name -replace '\.(job\.json|running|done|failed)$', ''
     $state = switch -regex ($j.Name) { '\.job\.json$' { 'waiting' } '\.running$' { 'running' } '\.done$' { 'done' } default { 'failed' } }
     $log = Join-Path $queue "$name.log"; $tail = @()
-    if (Test-Path -LiteralPath $log) { $tail = @(Get-Content -LiteralPath $log -Tail 4 -ErrorAction SilentlyContinue) }
-    $out += [ordered]@{ name = $name; state = $state; when = $j.LastWriteTime.ToString('HH:mm:ss'); log = $tail }
+    # plain strings: lines from Get-Content carry PSPath and other notes that ConvertTo-Json would expand
+    if (Test-Path -LiteralPath $log) { $tail = @(Get-Content -LiteralPath $log -Tail 4 -ErrorAction SilentlyContinue | ForEach-Object { [string]$_ }) }
+    $out += [ordered]@{ name = [string]$name; state = [string]$state; when = $j.LastWriteTime.ToString('HH:mm:ss'); log = [string[]]$tail }
   }
   return ,$out
 }
@@ -447,6 +448,6 @@ while ($listener.IsListening) {
     }
     if ($bytes) { $res.ContentType = $type; $res.ContentLength64 = $bytes.Length; $res.OutputStream.Write($bytes, 0, $bytes.Length) }
     elseif ($res.StatusCode -eq 200) { $res.StatusCode = 404 }
-  } catch { try { $res.StatusCode = 500 } catch { } ; Write-Host ('  ! ' + $_.Exception.Message) }
+  } catch { try { $res.StatusCode = 500 } catch { } ; Write-Host ('  ! ' + $req.HttpMethod + ' ' + $req.Url.PathAndQuery + ': ' + $_.Exception.Message + ' (line ' + $_.InvocationInfo.ScriptLineNumber + ')') }
   finally { try { $res.Close() } catch { } }
 }

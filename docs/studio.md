@@ -30,7 +30,9 @@ the queue and the last build's warnings.
 ### Pick takes
 Click a panel. Its takes are on the right; click one to use it. ⤢ (or double-click) shows it full
 size. With face matching set up, each take shows its face-match score (higher is closer to the
-character sheets; red is weak). Imported takes carry a label, e.g. "old version"; ✓ marks the take
+character sheets; red is weak). A red tag on a take means a problem face matching found: `+1 face`
+(more faces than the panel's cast), `twin` (someone in the cast appears twice) or `grid` (drawn as a
+comic page); those takes lose points when picking. Imported takes carry a label, e.g. "old version"; ✓ marks the take
 that version used.
 
 ### Reframe the art
@@ -82,7 +84,10 @@ Click a sheet in the Bible (or a panel's source art) to open it:
   version); everything else is kept. Mirroring a sheet works better than asking for left or right.
   **Start from another sheet** draws this sheet from a different one, using this sheet's own
   description: the same person older, a parent, a sibling. The face carries over, so a character's
-  later looks stay recognisably them.
+  later looks stay recognisably them. Check every view: in tests on Lanternfall, Qwen-Image-Edit often
+  left the first full-body figure as the source person and aged a face only a little, so a relative
+  (a brother, a parent) usually comes out better painted from words, with "the same face as his
+  brother" in the description, and drawing from a sheet is best kept for small changes to one person.
 - **Use your own picture:** drop a PNG or JPEG on the box (or choose a file). It becomes the sheet
   right away and is also kept as a version.
 - **Versions:** every painting, redraw and upload, newest first, with how it was made. **Use this**

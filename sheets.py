@@ -300,8 +300,10 @@ def use(project, sid, take):
 
 
 def run_job(path, url=None):
-    """A queued list: {"project": "comics/x", "items": [{"id", "mode": "paint"|"edit", "kind", "text", "takes", "from",
-    "from_sheet"}]}. Items run in order, so a sheet drawn from another can follow it in the same list."""
+    """A queued list: {"project": "comics/x", "items": [{"id", "mode": "paint"|"edit"|"use", "kind", "text", "takes",
+    "from", "from_sheet", "take", "keep_existing"}]}. Items run in order, so a sheet drawn from another can follow it in
+    the same list. "use" makes take N (default 1) the sheet, and by default only when there is no sheet yet, so a list
+    can chain stages overnight without overriding a sheet you chose."""
     job = json.load(open(path, encoding='utf-8'))
     project = job.get('project') or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
     if not os.path.isabs(project):
@@ -312,6 +314,16 @@ def run_job(path, url=None):
         if not re.match(r'^[A-Za-z0-9_-]{1,60}$', sid):
             print(f'! bad sheet id {sid!r}', flush=True)
             ok = False
+            continue
+        if it.get('mode') == 'use':           # make a take the sheet (keep_existing: only if there's no sheet yet)
+            if it.get('keep_existing', True) and sheet_file(project, sid):
+                print(f'{sid}: already has a sheet; kept', flush=True)
+                continue
+            try:
+                ok &= use(project, sid, int(it.get('take', 1)))
+            except SystemExit as e:
+                print(f'! {e}', flush=True)
+                ok = False
             continue
         n = max(1, min(int(it.get('takes', 1)), 6))
         fs = it.get('from_sheet')
