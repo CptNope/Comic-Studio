@@ -54,7 +54,7 @@ folder, and their default `cast_file` / `sheets_dir` (`../_cast/...`) point at t
 | `sheet-takes/<id>/take-NN.png` | `sheets.py`, the studio (uploads) | Every version of a sheet. |
 | `sheet-takes/<id>/takes.json` | `sheets.py`, the studio | `kind`, `used` (the version in use) and `takes`: how each version was made (`painted` with its prompt and seed, `redrawn` with the change, `drawn from <id>` for a sheet drawn from another, `uploaded` with the file name). `faces.py cards` makes ID cards only for kind `character` (or no kind). |
 | `sheets-old/` | the studio, `sheets.py use` | Sheets that were replaced. |
-| `jobs/<name>.sheets.json` | the studio, you | Queued sheet paintings: `{"project": "comics/x", "items": [{"id", "mode": "paint" or "edit", "kind", "text", "takes", "from", "from_sheet"}]}`. Items run in order. `from_sheet` draws the item's id from another sheet's current image (that sheet must already be chosen). |
+| `jobs/<name>.sheets.json` | the studio, you | Queued sheet paintings: `{"project": "comics/x", "items": [{"id", "mode": "paint", "edit" or "use", "kind", "text", "takes", "from", "from_sheet", "take", "keep_existing"}]}`. Items run in order. `from_sheet` draws the item's id from another sheet's current image (that sheet must already be chosen). `use` makes take `take` (default 1) the sheet, only if it has none yet unless `keep_existing` is false, so one list can chain stages unattended. |
 | `cards/` | `faces.py cards` | Face ID cards for likeness picking. |
 
 ## Files an issue folder collects
