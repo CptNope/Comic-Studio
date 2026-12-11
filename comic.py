@@ -30,7 +30,7 @@ into the queue folder (Make comic.bat does this), and the ComfyUI add-on runs it
 """
 import argparse, copy, glob, hashlib, io, json, math, os, random, re, sys, time, uuid
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 2063, 3131                      # US comic page, 300 dpi, with bleed
@@ -1090,6 +1090,164 @@ class Book:
         d.text((tx, y), self.iss.series, font=f, fill=BONE, stroke_width=10, stroke_fill='black')
         return y + f.size
 
+    # ------------------------------------------------------------- corner box
+    def corner_who(self, cv):
+        """Whose head goes in the corner box: cover `corner` or issue `corner` (a cast key), else
+        whoever with a face card appears in the most panels."""
+        want = cv.get('corner') or self.d.get('corner')
+        keys = [want] if want else []
+        if not want:
+            count = {}
+            for p in self.iss.panels.values():
+                for w in as_list(p.get('cast')):
+                    count[str(w)] = count.get(str(w), 0) + 1
+            keys = sorted(count, key=lambda k: -count[k])
+        for k in keys:
+            card = self.card_path(k)
+            if card:
+                return card
+        return None
+
+    def card_path(self, who):
+        sid = sheet_id_for(self.iss, who)
+        sd = self.iss.path(self.d.get('sheets_dir', '../_cast/sheets')) if sid else None
+        if not sd:
+            return None
+        p = os.path.join(os.path.dirname(sd), 'cards', sid + '.png')
+        return p if os.path.exists(p) else None
+
+    @staticmethod
+    def cut_backdrop(im, tol=34):
+        """A face card's plain backdrop made transparent: flood from the edges over pixels close
+        to the corner colour, so the portrait sits on the corner box's own backdrop."""
+        im = im.convert('RGB')
+        w, h = im.size
+        im = im.crop((0, 0, w, int(h * .93)))          # the card's bottom edge can catch the next view
+        w, h = im.size
+        key = (255, 0, 255)
+        flood = im.copy()
+        for x, y in [(0, 0), (w - 1, 0), (0, h // 2), (w - 1, h // 2), (w // 2, 0), (0, h - 1), (w - 1, h - 1)]:
+            if flood.getpixel((x, y)) != key:
+                ImageDraw.floodfill(flood, (x, y), key, thresh=tol)
+        mask = Image.eval(ImageChops.difference(flood, Image.new('RGB', (w, h), key)).convert('L'),
+                          lambda v: 0 if v < 8 else 255).filter(ImageFilter.MinFilter(3))
+        # keep only the figure joined to the face: neighbouring views on the sheet can poke into the card
+        seed = next(((x, y) for r in range(0, w // 3, 4) for x, y in [(w // 2 + r, int(h * .4)), (w // 2 - r, int(h * .4))]
+                     if 0 <= x < w and mask.getpixel((x, y)) == 255), None)
+        if seed:
+            ImageDraw.floodfill(mask, seed, 128, thresh=0)
+            mask = Image.eval(mask, lambda v: 255 if v == 128 else 0)
+        mask = mask.filter(ImageFilter.GaussianBlur(1.2))
+        out = im.convert('RGBA')
+        out.putalpha(mask)
+        return out
+
+    @staticmethod
+    def halftone(size, color, step=16):
+        """A light tint of the colour with a dot screen that grows toward the bottom."""
+        w, h = size
+        c = ImageColor.getrgb(color)
+        bg = Image.new('RGB', (w, h), tuple(int(v * .35 + 255 * .65) for v in c))
+        d = ImageDraw.Draw(bg)
+        dot = tuple(int(v * .75 + 255 * .25) for v in c)
+        for j, y in enumerate(range(0, h + step, step)):
+            r = 1.5 + 4.5 * y / max(1, h)
+            for x in range((j % 2) * step // 2, w + step, step):
+                d.ellipse((x - r, y - r, x + r, y + r), fill=dot)
+        return bg
+
+    def corner_box(self, im, cv):
+        """The 1990s corner box: publisher bar with an emblem, the lead character's head on a
+        halftone backdrop, then the issue number, month and price. Returns its right edge."""
+        color = cv.get('corner_color', BLOOD)
+        bx0, by0, bw = 70, 70, 360
+        bar, pic, strip = 78, 330, 150
+        bx1 = bx0 + bw
+        d = ImageDraw.Draw(im)
+        card = None if cv.get('corner_face') else self.corner_who(cv)
+        has_pic = bool(card or (cv.get('corner_face') in self.iss.panels))
+        pic = pic if has_pic else 0
+        by1 = by0 + bar + pic + strip
+        # hard drop shadow, as printed boxes had
+        sh = Image.new('L', im.size, 0)
+        ImageDraw.Draw(sh).rectangle((bx0 + 14, by0 + 14, bx1 + 14, by1 + 14), fill=150)
+        im.paste(Image.new('RGB', im.size, 'black'), (0, 0), sh)
+        d = ImageDraw.Draw(im)
+        # the picture
+        py0 = by0 + bar
+        if has_pic:
+            im.paste(self.halftone((bw, pic), color), (bx0, py0))
+            if card:
+                head = self.cut_backdrop(Image.open(card))
+                hw = int(bw * .98)
+                hh = int(head.height * hw / head.width)
+                head = head.resize((hw, hh), Image.LANCZOS)
+                top = py0 + pic - hh
+                if top > py0:                       # short card: keep the head near the top
+                    top = py0 + 6
+                crop = head.crop((0, max(0, py0 - top), hw, max(0, py0 - top) + pic))
+                im.paste(crop, (bx0 + (bw - hw) // 2, max(py0, top)), crop)
+            else:
+                head = ImageOps.fit(self.art(self.iss.panels[cv['corner_face']]), (bw, pic), Image.LANCZOS,
+                                    centering=tuple((cv.get('corner_focus') or (.5, .3))[:2]))
+                im.paste(head, (bx0, py0))
+            d = ImageDraw.Draw(im)
+        # publisher bar: emblem + name
+        d.rectangle((bx0, by0, bx1, by0 + bar), fill=color)
+        pub = str(self.d.get('publisher', 'COMICS')).upper()
+        initials = str(cv.get('corner_initials') or ''.join(w[0] for w in pub.split()[:3]))
+        er = bar // 2 - 9
+        ex, ey = bx0 + 12 + er, by0 + bar // 2
+        d.ellipse((ex - er, ey - er, ex + er, ey + er), fill='black', outline=BONE, width=4)
+        ef = self.font(er * 1.05, True)
+        while ef.getlength(initials) > er * 1.6 and ef.size > 12:
+            ef = self.font(ef.size - 2, True)
+        d.text((ex, ey + 1), initials, font=ef, fill=YELLOW, anchor='mm')
+        nx0 = ex + er + 10
+        pf = self.font(48, True)
+        words = pub.split()
+        lines = [pub]
+        if pf.getlength(pub) > bx1 - nx0 - 10 and len(words) > 1:     # two tight lines beat tiny type
+            pf = self.font(34, True)
+            cut = min(range(1, len(words)), key=lambda c: max(pf.getlength(' '.join(words[:c])),
+                                                                pf.getlength(' '.join(words[c:]))))
+            lines = [' '.join(words[:cut]), ' '.join(words[cut:])]
+            pf = self.font(34, True)
+        while max(pf.getlength(t) for t in lines) > bx1 - nx0 - 10 and pf.size > 14:
+            pf = self.font(pf.size - 2, True)
+        lh = pf.size * .92
+        ty = by0 + (bar - lh * len(lines)) / 2 - 2
+        for t in lines:
+            d.text((nx0, ty), t, font=pf, fill='white', stroke_width=2, stroke_fill='black')
+            ty += lh
+        # number, month, price
+        sy0 = by0 + bar + pic
+        d.rectangle((bx0, sy0, bx1, by1), fill='white')
+        d.line((bx0, sy0, bx1, sy0), fill='black', width=6)
+        num = str(self.iss.number)
+        nf = self.font(132, True)
+        while nf.getlength(num) > bw * .52 and nf.size > 40:
+            nf = self.font(nf.size - 6, True)
+        hf = self.font(36, True)
+        d.text((bx0 + 16, sy0 + 12), 'NO.', font=hf, fill=color)
+        d.text((bx0 + 22 + hf.getlength('NO.'), by1 - 14), num, font=nf, fill='black', anchor='ls')
+        divx = bx0 + int(bw * .6)
+        d.line((divx, sy0 + 18, divx, by1 - 18), fill='black', width=4)
+        month = str(self.d.get('month', '')).upper()
+        prices = [str(x).upper() for x in as_list(self.d.get('price'))][:2]
+        cx = (divx + bx1) / 2
+        rows = [(month, 'black', 58)] + [(t, color, 40 if len(prices) == 1 else 32) for t in prices]
+        rows = [r for r in rows if r[0]]
+        gap = (strip - 16) / max(1, len(rows))
+        for i, (t, col, size) in enumerate(rows):
+            f2 = self.font(size, True)
+            while f2.getlength(t) > bx1 - divx - 14 and f2.size > 14:
+                f2 = self.font(f2.size - 2, True)
+            d.text((cx, sy0 + 8 + gap * (i + .5)), t, font=f2, fill=col, anchor='mm')
+        d.rectangle((bx0, by0, bx1, by1), outline='black', width=7)
+        d.line((bx0, by0 + bar, bx1, by0 + bar), fill='black', width=5)
+        return bx1 + 10
+
     def cover(self):
         cv = self.iss.cover
         fx, fy = (cv.get('focus') or (.5, .55))[:2]
@@ -1100,27 +1258,8 @@ class Book:
             sd.line([(0, yy), (W, yy)], fill=int(150 * (1 - yy / 720)))
         im = Image.composite(Image.new('RGB', (W, H), NIGHT), im, shade)
         d = ImageDraw.Draw(im)
-        # corner box
-        bx0, by0, bx1, by1 = 70, 70, 420, 700
-        d.rectangle((bx0, by0, bx1, by1), fill='white', outline='black', width=8)
-        d.rectangle((bx0, by0, bx1, by0 + 70), fill=cv.get('corner_color', BLOOD))
-        pub = str(self.d.get('publisher', 'COMICS')).upper()
-        pf = self.font(44, True)
-        while pf.getlength(pub) > bx1 - bx0 - 20:
-            pf = self.font(pf.size - 2, True)
-        d.text(((bx0 + bx1 - pf.getlength(pub)) / 2, by0 + 12), pub, font=pf, fill='white')
-        num = f"#{self.iss.number}"
-        nf = self.font(150, True)
-        d.text(((bx0 + bx1 - nf.getlength(num)) / 2, by0 + 70), num, font=nf, fill='black')
-        sf = self.font(40)
-        for i, t in enumerate([str(self.d.get('month', '')).upper()] + [str(x) for x in as_list(self.d.get('price'))][:2]):
-            d.text(((bx0 + bx1 - sf.getlength(t)) / 2, by0 + 245 + i * 46), t, font=sf, fill='black')
-        face = cv.get('corner_face')
-        if face and face in self.iss.panels:
-            head = ImageOps.fit(self.art(self.iss.panels[face]), (300, 230), Image.LANCZOS,
-                                centering=tuple((cv.get('corner_focus') or (.5, .3))[:2]))
-            im.paste(head, (bx0 + 25, by1 - 255))
-            d.rectangle((bx0 + 25, by1 - 255, bx0 + 325, by1 - 25), outline='black', width=5)
+        bx1 = self.corner_box(im, cv)
+        d = ImageDraw.Draw(im)
         # masthead and title
         bottom = self.masthead(im, bx1, W - 80, 100)
         d = ImageDraw.Draw(im)

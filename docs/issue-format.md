@@ -114,7 +114,8 @@ change their words; those edits are kept separately (see [how-it-works.md](how-i
 | --- | --- |
 | `blurb` | Lines of cover copy. |
 | `burst` | Lines inside the starburst. `burst_at: [x, y]` in page pixels, `burst_size`, `burst_color`, `burst_text_color`. The burst also hides anything painted under it. |
-| `corner_face` | A panel id whose art fills the corner box. `corner_focus`, `corner_color`. |
+| `corner` | A cast key whose face card (`_cast/cards/<sheet>.png`, made by `faces.py cards`) is the corner box's portrait, its backdrop swapped for halftone dots. Without it, the character with a face card who appears in the most panels. Can also be set at the issue's top level. |
+| `corner_face` | A panel id whose art fills the corner box instead. `corner_focus`, `corner_color`, `corner_initials` (the emblem's letters; default the publisher's initials). |
 | `tagline` | Small line at the bottom. |
 | `barcode` | The text under the barcode (default "DIRECT EDITION ..."). |
 
