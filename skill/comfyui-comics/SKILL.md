@@ -111,7 +111,8 @@ sheets gave duplicate people and copied backgrounds, and Qwen can't put a scar o
    two): "panel" in `art` ("his face fills the panel") draws a comic page of repeated faces, so write
    "a huge close-up portrait of ..., a plain dark background"; a hand, palm or face with nobody in
    `cast` gets a stranger's; and a solo action ("the king hammers iron") gets a helper doing it, so
-   write "one man alone: the king swings the hammer himself, no other people" and `avoid` the helper.
+   write "one man alone: the king swings the hammer himself, no other people" and `avoid` the helper. Name cast members by role ("the priest"), never re-describe their looks in
+   `art` or start it with a bare "she"/"he": both paint the same person twice (check flags them).
 4. **Paint:** `engine: moss`, `takes: 3`, `headroom: true`, queued with `skip_finalize`. About 1–2
    min a take on an 8 GB RTX 3070 Ti, so a 31-panel issue is roughly 1.5–2.5 h.
 5. **Pick by likeness:** once, get the face models (`python models.py fetch setup/faces.models.json

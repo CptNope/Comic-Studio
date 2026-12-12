@@ -163,5 +163,10 @@ back:
   forge" gets a blacksmith hammering while the king watches; "one man alone: the bearded king swings
   the hammer himself, no other people" doesn't. Add the stray figure to `avoid` (`blacksmith, second
   man`).
+- **Name people by role, once.** Don't describe a cast member's looks again in `art` ("a broad bald
+  priest with a short grey beard and a white robe" when the cast already says so): the model paints
+  the description and the cast entry as two people. Write "the priest" and let `cast` carry the looks.
+  For the same reason, don't start `art` with a bare "she" or "he": say who.
 - **Run `comic.py check` before painting.** Read its prompts and its consistency warnings; it also
-  flags art that says "panel" and art about someone's hand or face with no one in the cast.
+  flags art that says "panel", art about someone's hand or face with no one in the cast, art that
+  starts with a bare pronoun, and art that repeats a cast member's look cues (hair, beard, clothes).
