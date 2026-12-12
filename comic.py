@@ -1721,12 +1721,45 @@ def is_person(iss, who):
     return not THING_WORDS.search(desc)     # unknown: assume a person, so the warning stays quiet
 
 
+SHOT_PREFIX = re.compile(r"^[^:]{0,60}:\s*")
+BARE_PRONOUN = re.compile(r"^(she|he|they|her|his|their|him)\b", re.I)
+LOOK_CUES = set("""black white grey gray silver gold golden red dark-red rust-red copper chestnut auburn sandy blonde
+    brown teal blue purple magenta pink plum lavender mustard green bronze pale freckled freckles bald beard
+    bearded goatee moustache mustache ponytail braid braided bun curly spiky slicked scar scarred cape cloak
+    robe robes hood jacket tunic dress apron coat hat helmet armour armor eyepatch""".split())
+
+
+COLOUR_CUES = set("""black white grey gray silver gold golden red dark-red rust-red copper chestnut auburn sandy
+    blonde brown teal blue purple magenta pink plum lavender mustard green bronze pale""".split())
+
+
+def look_words(desc):
+    """The look cues of a cast description (colours, hair, beards, clothes): what makes the model
+    paint that person, and paint them again if the art repeats them."""
+    return {w for w in re.findall(r"[a-z][a-z-]{2,}", str(desc).lower()) if w in LOOK_CUES}
+
+
 def art_warnings(iss, p):
-    """Two ways an art line goes wrong: it says 'panel' (MOSS then draws a whole comic page, often the
-    same face several times), or it is about someone's hand or face while the cast names no one (the
-    model paints a stranger)."""
+    """Ways an art line goes wrong:
+    - it says 'panel' (MOSS then draws a whole comic page, often the same face several times);
+    - it is about someone's hand or face while the cast names no one (the model paints a stranger);
+    - it starts with a bare 'she' or 'he', so the model is never told who (it often paints two);
+    - it describes a cast member's looks again on top of the cast description (two of them appear)."""
     art = str(p.get('art') or '')
     out = []
+    body = SHOT_PREFIX.sub('', art, count=1) if ':' in art[:62] else art
+    m = BARE_PRONOUN.match(body.strip())
+    if m and as_list(p.get('cast')):
+        out.append(f"{p['id']}: the art starts with {m.group(0)!r} without saying who; the model may paint two "
+                   f"people. Name them by role (e.g. 'the priest', 'the hooded herald')")
+    arts = set(re.findall(r"[a-z][a-z-]{2,}", art.lower()))
+    for who in as_list(p.get('cast')):
+        if not is_person(iss, who):
+            continue
+        shared = sorted(look_words(iss.characters.get(str(who).upper(), '')) & arts)
+        if len(shared) >= 2 and set(shared) - COLOUR_CUES:     # colours alone may be the setting
+            out.append(f"{p['id']}: the art describes {who}'s looks again ({', '.join(shared[:5])}); with the cast "
+                       f"description that often paints two of them. Name them by role and let cast carry the looks")
     m = PAGE_WORDS.search(art)
     if m:
         out.append(f"{p['id']}: the art says {m.group(0)!r}; the model may draw a comic page with several "
